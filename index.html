@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0f14">
+<title>Clean Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: matchday scoreboard at night, calm, nothing given away
+   IDEA: a stadium scoreboard with the score panel blanked out
+   PICTURE: the fixture list itself; big condensed team names, a blank score slot
+   COLOUR+TYPE: night pitch #0b0f14, chalk white, floodlight yellow; Barlow Condensed + Barlow
+   LAYOUT: one column feed, sticky tabs, full-screen player sheet */
+:root{color-scheme:dark;--bg:#0b0f14;--card:#141a22;--line:#232c38;--ink:#eef2f6;--dim:#8b97a6;--hi:#ffd23f;--pitch:#1f7a4d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}
+.logo{font:800 28px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;flex:1}
+.logo span{display:inline-block;background:var(--hi);color:var(--bg);padding:0 6px;border-radius:4px;margin-left:4px}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--card)}
+.icon svg{width:22px;height:22px}
+.tabs{display:flex;gap:8px;padding:4px 16px 12px;overflow-x:auto}
+.tab{flex:none;min-height:40px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--dim);font-weight:600}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <div class="top">
+    <div class="logo">Clean<span>Sheet</span></div>
+    <button class="icon" id="refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+    <button class="icon" id="openSet" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</header>
+
+<style>
+main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
+.note{font-size:14px;color:var(--dim);padding:10px 14px;border:1px dashed var(--line);border-radius:12px;margin:8px 0 4px}
+.note b{color:var(--hi)}
+.day{font:600 13px/1 Barlow,sans-serif;color:var(--dim);margin:22px 2px 10px}
+.fx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;position:relative;overflow:hidden}
+.fx::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--pitch))}
+.fx.seen{opacity:.55}
+.teams{font:800 clamp(22px,6vw,28px)/1.08 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em;overflow-wrap:normal;word-break:normal}
+.teams u{text-decoration:none;display:inline-block;max-width:100%}
+.teams i{font-style:normal;color:var(--dim);font-weight:600;font-size:.7em;margin:0 6px;vertical-align:.1em}
+.teams.unk{color:var(--dim)}
+.slot{grid-row:span 2;width:62px;height:44px;border-radius:8px;background:#05080b;border:1px solid var(--line);display:grid;place-items:center;font:800 20px/1 'Barlow Condensed',sans-serif;color:#3a4656;letter-spacing:.1em}
+.fx.seen .slot{color:var(--pitch)}
+.meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px}
+.meta .tag{color:var(--ink);font-weight:600}
+.reveal{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--dim);min-height:32px;padding:0;text-decoration:underline dotted}
+.empty{text-align:center;color:var(--dim);padding:48px 12px}
+.err{color:#ff8a8a;font-size:14px;margin:6px 2px}
+</style>
+<main>
+  <div id="banner"></div>
+  <div id="feed"><p class="empty">Loading…</p></div>
+</main>
+
+<style>
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;border:1px solid var(--line);padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
+.panel h2{font:800 30px/1.05 'Barlow Condensed',sans-serif;margin:0 0 4px}
+.panel h3{font:600 15px/1.2 Barlow;margin:22px 0 8px;color:var(--dim)}
+.panel p{font-size:14px;color:var(--dim);margin:4px 0 10px}
+.panel a{color:var(--hi)}
+.field{width:100%;min-height:48px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row .field{flex:1}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;background:var(--hi);color:var(--bg);font-weight:600}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.chan{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);border-radius:12px;margin-bottom:6px}
+.chan b{flex:1;font-weight:600;overflow-wrap:anywhere}
+.chan small{color:var(--dim)}
+.x{width:44px;height:44px;border-radius:10px;color:var(--dim);font-size:22px}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--hi);flex:none;margin-top:2px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{min-height:40px;padding:0 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px}
+</style>
+<div class="sheet" id="set" role="dialog" aria-modal="true" aria-labelledby="setT">
+  <div class="panel">
+    <div class="row"><h2 id="setT" style="flex:1">Settings</h2><button class="x" id="closeSet" aria-label="Close">×</button></div>
+    <h3>YouTube API key</h3>
+    <p>Free, about 5 minutes: go to <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>, enable <i>YouTube Data API v3</i>, then Credentials → Create credentials → API key. Paste it here. It's only stored on this phone.</p>
+    <input class="field" id="key" type="password" autocomplete="off" placeholder="AIza…">
+    <h3>Channels</h3>
+    <div id="chans"></div>
+    <div class="row">
+      <input class="field" id="handle" placeholder="@channelhandle" autocapitalize="off">
+      <select class="field" id="sport" style="flex:0 0 112px"><option>Soccer</option><option>Cricket</option></select>
+    </div>
+    <button class="btn ghost" id="addChan" style="width:100%">Add channel</button>
+    <p style="margin-top:12px">Quick add (if a handle is wrong you'll see an error, so just remove it):</p>
+    <div class="presets" id="presets"></div>
+    <h3>Spoiler shields</h3>
+    <label class="chk"><input type="checkbox" id="onlyMatches"> Only show videos I can identify as a match (hides clips with titles that can't be cleaned)</label>
+    <label class="chk"><input type="checkbox" id="hideEnd"> Black out the last 15 seconds (YouTube end-screen cards show other results)</label>
+    <label class="chk"><input type="checkbox" id="showTime"> Show elapsed time while playing (length can hint at extra time)</label>
+    <button class="btn" id="save" style="width:100%;margin-top:16px">Save &amp; refresh</button>
+  </div>
+</div>
+
+<style>
+.player{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column}
+.player.on{display:flex}
+.stage{position:relative;flex:1;display:grid;place-items:center}
+.box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9}
+.box iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+.tap{position:absolute;inset:0;z-index:2}
+.cover{position:absolute;inset:0;z-index:3;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
+.cover[hidden]{display:none}
+.cover b{display:block;font:800 26px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px}
+.cover span{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}
+.bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
+.bar button{min-width:52px;height:52px;border-radius:14px;background:#1a2029;font-weight:600;padding:0 12px}
+.bar .main{background:var(--hi);color:#000;min-width:72px}
+.ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.ptop b{flex:1;font:800 20px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#clock{color:var(--dim);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
+</style>
+<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Player">
+  <div class="ptop"><b id="pTitle"></b><button class="x" id="closeP" aria-label="Close player">×</button></div>
+  <div class="stage"><div class="box">
+    <div id="yt"></div>
+    <div class="tap" id="tap"></div>
+    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button></div></div>
+  </div></div>
+  <div class="bar">
+    <button id="back" aria-label="Back 10 seconds">−10</button>
+    <button id="pp" class="main" aria-label="Play or pause">❚❚</button>
+    <button id="fwd" aria-label="Forward 10 seconds">+10</button>
+    <button id="snd" aria-label="Sound">Sound off</button>
+    <span id="clock" hidden>0:00</span>
+  </div>
+</div>
+
+<script>
+{
+/* ---------- storage ---------- */
+const LS={get(k,d){try{const v=localStorage.getItem('cs_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cs_'+k,JSON.stringify(v))}catch(e){}}};
+const PRESETS=[['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@SerieA','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
+let S={key:LS.get('key',''),chans:LS.get('chans',[{h:'@premierleague',s:'Soccer'},{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false)};
+let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[]));
+let tab=LS.get('tab','All'),items=[],errors=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- title cleaner (the spoiler shield) ---------- */
+const SPOIL=/\b(beat|beats|beaten|thrash\w*|stun\w*|wins?|won|winner|victory|defeat\w*|draws?|drew|held|holds?|comeback|rout\w*|hammer\w*|edges?|edged|sinks?|sank|crush\w*|hat-?trick|brace|late|dramatic|thrill\w*|upset|shock\w*|clinch\w*|seal\w*|knocks?|through|eliminat\w*|surviv\w*|collaps\w*|centur\w*|ton|hundred|fifer|five-?for|wickets?|runs?|chas\w*|record|scores?|scored|unbeaten|double|treble|stoppage|penalt\w*|pens|own goal|stunner|screamer|cruis\w*|romp\w*|demolish\w*|destroy\w*|dominat\w*|rescue\w*|snatch\w*|secure\w*|reach\w*|into|out|level|lead|leads)\b/i;
+const NOISE=/\b(extended|official|full|match|recap|all goals?|goals?|hd|4k|highlights?|live|reaction)\b/gi;
+const STOP=/\s(?:\d+(?:st|nd|rd|th)\b|test\b|odi\b|t20i?\b|day\b|highlights?\b|extended\b|match\b|innings\b|series\b|final\b|semi|quarter|round\b|leg\b|game\b|at\b|in\b|[-–—(\[,!?])|[(\[,!?]/i;
+const COMP=[['Premier League',/premier league|\bepl\b/i],['Champions League',/champions league|\bucl\b/i],['Europa League',/europa league/i],['LaLiga',/la ?liga/i],['Serie A',/serie a\b/i],['Bundesliga',/bundesliga/i],['FA Cup',/fa cup/i],['League Cup',/carabao|league cup/i],['World Cup',/world cup/i],['IPL',/\bipl\b/i],['BBL',/\bbbl\b|big bash/i],['The Hundred',/the hundred/i]];
+const SEP=/\s[|•·]\s|\s[–—]\s|:\s|\|/;
+function team(s,left){
+  if(!left){const i=s.search(/[(\[]/);if(i>=0)s=s.slice(0,i)}
+  s=s.replace(/[^\p{L}\p{N}\s.'&-]/gu,' ').replace(/\s+/g,' ').trim();
+  if(left){const p=s.split(/\s-\s/);s=p[p.length-1];const m=[...s.matchAll(new RegExp(SPOIL.source,'gi'))];if(m.length){const l=m[m.length-1];s=s.slice(l.index+l[0].length)}}
+  else{const i=s.search(STOP);if(i>0)s=s.slice(0,i);const j=s.search(SPOIL);if(j>=0)s=s.slice(0,j)}
+  s=s.replace(NOISE,' ').replace(/\s+/g,' ').replace(/^[\s.'&-]+|[\s.'&-]+$/g,'');
+  let w=s.split(' ');if(w.length>4)w=left?w.slice(-4):w.slice(0,4);s=w.join(' ');
+  return /^[\p{L}][\p{L}.'& -]{1,31}$/u.test(s)?s:null;
+}
+function clean(title){
+  const t=title.replace(/\s+/g,' ').trim();let a=null,b=null,m;
+  if(m=t.match(/^(.*?)\s(?:vs?\.?|versus)\s(.*)$/i)){
+    const L=m[1].split(SEP),R=m[2].split(SEP);a=team(L[L.length-1],1);b=team(R[0],0);
+  }else if(m=t.match(/^(.*?)(?<![\d:])(\d{1,2})\s?[-–—]\s?(\d{1,2})(?![\d:])(.*)$/)){
+    const L=m[1].split(SEP),R=m[4].split(SEP);a=team(L[L.length-1],1);b=team(R[0],0);
+  }
+  const tags=[];for(const[n,r]of COMP)if(r.test(t)){tags.push(n);break}
+  const f=t.match(/\b(\d+(?:st|nd|rd|th))\s+(test|odi|t20i?)\b/i);
+  if(f)tags.push(f[1]+' '+f[2].replace(/^t20i?$/i,'T20I').replace(/^odi$/i,'ODI').replace(/^test$/i,'Test'));
+  else{const g=t.match(/\b(test|odi|t20i)\b/i);if(g)tags.push(g[1].toUpperCase()==='TEST'?'Test':g[1].toUpperCase())}
+  const d=t.match(/\bday\s?(\d)\b/i);if(d)tags.push('Day '+d[1]);
+  return a&&b&&a.toLowerCase()!==b.toLowerCase()?{a,b,tags}:{a:null,b:null,tags};
+}
+window.__clean=clean;
+
+/* ---------- YouTube data ---------- */
+async function api(path,p){
+  const u=new URL('https://www.googleapis.com/youtube/v3/'+path);for(const k in p)u.searchParams.set(k,p[k]);u.searchParams.set('key',S.key);
+  const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j;
+}
+async function uploadsFor(h){
+  const cache=LS.get('up',{});if(cache[h])return cache[h];
+  const j=await api('channels',{part:'contentDetails,snippet',forHandle:h});
+  if(!j.items?.length)throw new Error('channel not found');
+  const v={pl:j.items[0].contentDetails.relatedPlaylists.uploads,name:j.items[0].snippet.title};cache[h]=v;LS.set('up',cache);return v;
+}
+async function load(){
+  errors=[];
+  if(!S.key){items=DEMO.map(x=>({...x,...clean(x.title),demo:1}));render();return}
+  $('feed').innerHTML='<p class="empty">Checking the fixtures…</p>';
+  const res=await Promise.all(S.chans.map(async c=>{
+    try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:30});
+      return j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s}));
+    }catch(e){errors.push(c.h+': '+e.message);return[]}
+  }));
+  items=res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at));
+  render();
+}
+
+/* ---------- feed ---------- */
+const COL={Soccer:'#1f7a4d',Cricket:'#c9a227'};
+function dayLabel(iso){const d=new Date(iso),n=new Date();const k=x=>x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate();const y=new Date(n);y.setDate(n.getDate()-1);
+  return k(d)===k(n)?'Today':k(d)===k(y)?'Yesterday':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}
+function render(){
+  const sports=['All',...new Set(S.chans.map(c=>c.s))];if(!sports.includes(tab))tab='All';
+  $('tabs').innerHTML=sports.map(s=>`<button class="tab" data-t="${esc(s)}" aria-pressed="${s===tab}">${esc(s)}</button>`).join('');
+  $('banner').innerHTML=(!S.key?`<p class="note"><b>Demo mode.</b> These are sample titles to show how they get cleaned. Add your free YouTube API key in settings to load real highlights.</p>`:'')+errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
+  const list=items.filter(x=>(tab==='All'||x.sport===tab)&&(!S.onlyMatches||x.a||revealed.has(x.id)));
+  if(!list.length){$('feed').innerHTML=`<p class="empty">${S.chans.length?'Nothing new here yet.':'Add a channel in settings to start.'}</p>`;return}
+  let last='',h='';
+  for(const x of list){
+    const dl=dayLabel(x.at);if(dl!==last){h+=`<div class="day">${esc(dl)}</div>`;last=dl}
+    const rv=revealed.has(x.id);
+    const name=x.a?`<u>${esc(x.a)}</u><i>vs</i><u>${esc(x.b)}</u>`:rv?esc(x.title):'Match video';
+    h+=`<button class="fx${seen.has(x.id)?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}">
+      <span class="teams${x.a||rv?'':' unk'}">${name}</span><span class="slot" aria-hidden="true">${seen.has(x.id)?'✓':'– –'}</span>
+      <span class="meta">${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
+      ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
+    </button>`;
+  }
+  $('feed').innerHTML=h;
+}
+let rvArm=null;
+$('feed').addEventListener('click',e=>{
+  const r=e.target.closest('[data-rv]');
+  if(r){e.stopPropagation();const id=r.dataset.rv;if(rvArm===id){revealed.add(id);LS.set('revealed',[...revealed]);render()}else{rvArm=id;r.textContent='Tap again to reveal the full title (may spoil it).'}return}
+  const b=e.target.closest('.fx');if(b)openPlayer(items.find(x=>x.id===b.dataset.id));
+});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){tab=b.dataset.t;LS.set('tab',tab);render()}});
+$('refresh').addEventListener('click',()=>load());
+
+/* ---------- settings ---------- */
+function drawChans(){
+  $('chans').innerHTML=S.chans.length?S.chans.map((c,i)=>`<div class="chan"><b>${esc(c.h)}</b><small>${esc(c.s)}</small><button class="x" data-del="${i}" aria-label="Remove ${esc(c.h)}">×</button></div>`).join(''):'<p>No channels yet.</p>';
+  $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s])=>`<button data-h="${esc(h)}" data-s="${esc(s)}">+ ${esc(h)}</button>`).join('');
+}
+function addChan(h,s){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push({h,s});drawChans()}
+$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;drawChans();$('set').classList.add('on')});
+$('closeSet').addEventListener('click',()=>$('set').classList.remove('on'));
+$('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){S.chans.splice(+b.dataset.del,1);drawChans()}});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s)});
+$('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').value);$('handle').value=''});
+$('save').addEventListener('click',()=>{
+  S.key=$('key').value.trim();S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;
+  for(const k of ['key','chans','onlyMatches','hideEnd','showTime'])LS.set(k,S[k]);
+  $('set').classList.remove('on');load();
+});
+
+/* ---------- spoiler-safe player ---------- */
+let P=null,cur=null,ticker=null,ready=false,muted=true;
+const cover=(msg,btn)=>{$('cover').hidden=false;$('cMsg').textContent=msg;$('cBtn').textContent=btn||'Play';$('cBtn').hidden=!btn};
+const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function openPlayer(x){
+  if(!x)return;cur=x;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
+  $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;
+  if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
+  cover('Loading…');
+  if(!window.YT||!YT.Player){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>mk(x.id);return}
+  if(P&&ready){P.loadVideoById(x.id);muted=true;P.mute();$('snd').textContent='Sound off'}else mk(x.id);
+}
+function mk(id){
+  ready=false;muted=true;$('snd').textContent='Sound off';
+  P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
+    events:{onReady:e=>{ready=true;e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1)cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
+}
+function onState(e){
+  const st=e.data;$('pp').textContent=st===1?'❚❚':'▶';
+  if(st===1){$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400)}
+  else if(st===2)cover('Paused','Resume');
+  else if(st===0)finish();
+  else if(st===3&&$('cover').hidden===false)cover('Loading…');
+}
+function tick(){
+  if(!P?.getCurrentTime)return;const t=P.getCurrentTime(),d=P.getDuration();$('clock').textContent=fmt(t);
+  if(S.hideEnd&&d>40&&d-t<15)finish();
+}
+function finish(){if(cur){seen.add(cur.id);LS.set('seen',[...seen].slice(-500))}closePlayer();render()}
+function closePlayer(){clearInterval(ticker);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…')}
+const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
+$('tap').addEventListener('click',toggle);$('pp').addEventListener('click',toggle);
+$('cBtn').addEventListener('click',()=>{try{P.playVideo()}catch(e){}});
+$('back').addEventListener('click',()=>P?.seekTo&&P.seekTo(Math.max(0,P.getCurrentTime()-10),true));
+$('fwd').addEventListener('click',()=>{if(!P?.seekTo)return;const t=P.getCurrentTime()+10,d=P.getDuration();P.seekTo(S.hideEnd?Math.min(t,d-16):t,true)});
+$('snd').addEventListener('click',()=>{if(!P)return;muted?P.unMute():P.mute();muted=!muted;$('snd').textContent=muted?'Sound off':'Sound on'});
+$('closeP').addEventListener('click',closePlayer);
+
+/* ---------- demo titles (sample data, not real results) ---------- */
+const now=Date.now(),H=36e5;
+const DEMO=[
+ ['Arsenal 3-1 Chelsea | Premier League Highlights','Soccer','Premier League',2],
+ ['HIGHLIGHTS | Real Madrid vs Barcelona (2-1) | Late winner!','Soccer','LaLiga',5],
+ ['Extended Highlights: Man City 2-2 Liverpool (4-5 pens)','Soccer','Premier League',20],
+ ['IND vs AUS 1st Test, Day 3 Highlights | Jaiswal hits 150','Cricket','ICC',26],
+ ['England beat India by 5 wickets in thriller','Cricket','Sky Cricket',30],
+ ['Pakistan v New Zealand | 2nd ODI Highlights','Cricket','ICC',50],
+ ['Inter stun Bayern in Munich | UCL Highlights','Soccer','Champions League',52]
+].map(([title,sport,ch,h],i)=>({id:'demo'+i,title,sport,ch,at:new Date(now-h*H).toISOString()}));
+
+load();
+}
+</script>
+</body>
+</html>
