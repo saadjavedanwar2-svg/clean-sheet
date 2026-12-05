@@ -52,15 +52,19 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .note{font-size:14px;color:var(--dim);padding:10px 14px;border:1px dashed var(--line);border-radius:12px;margin:8px 0 4px}
 .note b{color:var(--hi)}
 .day{font:600 13px/1 Barlow,sans-serif;color:var(--dim);margin:22px 2px 10px}
-.fx{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;position:relative;overflow:hidden}
+.fx{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;position:relative;overflow:hidden}
 .fx::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--pitch))}
 .fx.seen{opacity:.55}
-.teams{font:800 clamp(22px,6vw,28px)/1.08 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em;overflow-wrap:normal;word-break:normal}
-.teams u{text-decoration:none;display:inline-block;max-width:100%}
-.teams i{font-style:normal;color:var(--dim);font-weight:600;font-size:.7em;margin:0 6px;vertical-align:.1em}
-.teams.unk{color:var(--dim)}
-.slot{grid-row:span 2;width:62px;height:44px;border-radius:8px;background:#05080b;border:1px solid var(--line);display:grid;place-items:center;font:800 20px/1 'Barlow Condensed',sans-serif;color:#3a4656;letter-spacing:.1em}
-.fx.seen .slot{color:var(--pitch)}
+.match{display:grid;gap:8px}
+.side{display:grid;grid-template-columns:36px minmax(0,1fr) 40px;gap:12px;align-items:center}
+.nm{font:800 clamp(21px,5.6vw,26px)/1.05 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.nm.unk{color:var(--dim)}
+.lg{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;overflow:hidden}
+.lg img{width:32px;height:32px;object-fit:contain}
+.lg.mono{background:var(--mc,#2a3442);font:800 13px/1 'Barlow Condensed',sans-serif;color:#fff;letter-spacing:.02em}
+.lg.flag img{width:36px;height:36px;object-fit:cover;border-radius:50%}
+.sc{height:34px;border-radius:6px;background:#05080b;border:1px solid var(--line);display:grid;place-items:center;font:800 16px/1 'Barlow Condensed',sans-serif;color:#3a4656}
+.fx.seen .sc{color:var(--pitch)}
 .meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px}
 .meta .tag{color:var(--ink);font-weight:600}
 .reveal{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--dim);min-height:32px;padding:0;text-decoration:underline dotted}
@@ -110,7 +114,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <p style="margin-top:12px">Quick add (if a handle is wrong you'll see an error, so just remove it):</p>
     <div class="presets" id="presets"></div>
     <h3>Spoiler shields</h3>
-    <label class="chk"><input type="checkbox" id="onlyMatches"> Only show videos I can identify as a match (hides clips with titles that can't be cleaned)</label>
+    <label class="chk"><input type="checkbox" id="onlyMatches"> Match highlights only (hides Shorts, previews, press conferences, interviews and anything I can't identify as a match)</label>
     <label class="chk"><input type="checkbox" id="hideEnd"> Black out the last 15 seconds (YouTube end-screen cards show other results)</label>
     <label class="chk"><input type="checkbox" id="showTime"> Show elapsed time while playing (length can hint at extra time)</label>
     <button class="btn" id="save" style="width:100%;margin-top:16px">Save &amp; refresh</button>
@@ -209,13 +213,48 @@ async function load(){
   if(!S.key){items=DEMO.map(x=>({...x,...clean(x.title),demo:1}));render();return}
   $('feed').innerHTML='<p class="empty">Checking the fixtures…</p>';
   const res=await Promise.all(S.chans.map(async c=>{
-    try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:30});
-      return j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s}));
+    try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50});
+      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s,dur:-1}));
+      try{const d=await api('videos',{part:'contentDetails',id:vids.map(v=>v.id).join(','),maxResults:50});const m={};for(const v of d.items)m[v.id]=secs(v.contentDetails.duration);for(const v of vids)v.dur=m[v.id]??-1}catch(e){}
+      return vids;
     }catch(e){errors.push(c.h+': '+e.message);return[]}
   }));
   items=res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at));
   render();
 }
+
+const secs=iso=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
+const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condensed|match report|full match|mini.?match|\bhls?\b|\bday \d\b/i;
+const NOT=/press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts?\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings/i;
+const isHL=x=>!!x.a&&HL.test(x.title)&&!NOT.test(x.title)&&(!(x.dur>=0)||x.dur>=90);
+
+/* ---------- team logos: ESPN team lists for soccer, flags for national sides ---------- */
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.'’]/g,'').replace(/&/g,' and ').replace(/\b(fc|afc|cf|sc|ac|ssc|the|women|w|u19)\b/g,' ').replace(/\s+/g,' ').trim();
+const ALIAS=Object.fromEntries(Object.entries({'man city':'manchester city','man utd':'manchester united','man united':'manchester united','spurs':'tottenham hotspur','tottenham':'tottenham hotspur','nottm forest':'nottingham forest','notts forest':'nottingham forest','forest':'nottingham forest','wolves':'wolverhampton wanderers','brighton':'brighton and hove albion','psg':'paris saint-germain','paris sg':'paris saint-germain','inter':'internazionale','inter milan':'internazionale','barca':'barcelona','atletico':'atletico madrid','atleti':'atletico madrid','bayern':'bayern munich','leverkusen':'bayer leverkusen','dortmund':'borussia dortmund','bvb':'borussia dortmund','gladbach':'borussia monchengladbach','sheff utd':'sheffield united','sheff wed':'sheffield wednesday','west brom':'west bromwich albion','qpr':'queens park rangers','juve':'juventus','newcastle':'newcastle united','west ham':'west ham united','leeds':'leeds united','villa':'aston villa','palace':'crystal palace','sporting':'sporting cp','real':'real madrid'}).map(([k,v])=>[norm(k),norm(v)]));
+const FLAGS={};for(const[c,...ns]of[['in','india','ind'],['au','australia','aus'],['gb-eng','england','eng'],['pk','pakistan','pak'],['nz','new zealand','nz'],['za','south africa','sa','rsa'],['lk','sri lanka','sl'],['bd','bangladesh','ban'],['af','afghanistan','afg'],['zw','zimbabwe','zim'],['ie','ireland','ire'],['gb-sct','scotland','sco'],['gb-wls','wales'],['nl','netherlands','ned'],['np','nepal','nep'],['us','usa','united states'],['ae','uae','united arab emirates'],['om','oman'],['na','namibia','nam'],['ca','canada','can'],['br','brazil'],['ar','argentina'],['fr','france'],['de','germany'],['es','spain'],['pt','portugal'],['it','italy'],['be','belgium'],['hr','croatia'],['mx','mexico'],['jp','japan'],['ma','morocco'],['uy','uruguay'],['co','colombia'],['kr','south korea'],['sn','senegal'],['ng','nigeria'],['gh','ghana'],['eg','egypt'],['dk','denmark'],['ch','switzerland'],['se','sweden'],['no','norway'],['pl','poland'],['tr','turkey','turkiye']])for(const n of ns)FLAGS[norm(n)]=c;
+const LEAGUES=['eng.1','eng.2','esp.1','ita.1','ger.1','fra.1','ned.1','por.1','sco.1','usa.1','uefa.champions','uefa.europa'];
+let LOGO=LS.get('logos',null);
+async function ensureLogos(){
+  if(LOGO&&Date.now()-LOGO.at<7*864e5)return;
+  const idx={};
+  await Promise.all(LEAGUES.map(async l=>{try{
+    const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/'+l+'/teams');const j=await r.json();
+    for(const {team:t} of j.sports?.[0]?.leagues?.[0]?.teams||[]){const href=t.logos?.[0]?.href;if(!href)continue;
+      for(const k of [t.displayName,t.shortDisplayName,t.name,t.location,t.nickname])if(k){const n=norm(k);if(n&&!idx[n])idx[n]=href}
+      if(t.abbreviation)idx['#'+t.abbreviation.toLowerCase()]=idx['#'+t.abbreviation.toLowerCase()]||href}
+  }catch(e){}}));
+  if(Object.keys(idx).length){LOGO={at:Date.now(),idx};LS.set('logos',LOGO);render()}
+}
+function logoFor(name,sport){
+  const n=norm(name),flag=FLAGS[n];
+  if(sport==='Cricket'||!LOGO){if(flag)return{flag:'https://flagcdn.com/w80/'+flag+'.png'};if(!LOGO)return null}
+  const I=LOGO.idx,a=ALIAS[n]||n;
+  const hit=I[a]||I[n]||I['#'+n]||I[Object.keys(I).find(k=>k.startsWith(a+' ')||k.endsWith(' '+a))];
+  return hit?{img:hit}:flag?{flag:'https://flagcdn.com/w80/'+flag+'.png'}:null;
+}
+function mono(name){const w=name.split(/\s+/);const t=w.length>1?w.slice(0,2).map(x=>x[0]).join(''):name.slice(0,3);let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return `<span class="lg mono" style="--mc:hsl(${h} 40% 30%)">${esc(t.toUpperCase())}</span>`}
+function badge(name,sport){const l=logoFor(name,sport);if(!l)return mono(name);const u=l.img||l.flag;return `<span class="lg${l.flag?' flag':''}" data-n="${esc(name)}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`}
+document.addEventListener('error',e=>{const im=e.target;if(im.tagName==='IMG'&&im.parentElement?.classList.contains('lg')){const sp=im.parentElement;sp.outerHTML=mono(sp.dataset.n||'?')}},true);
 
 /* ---------- feed ---------- */
 const COL={Soccer:'#1f7a4d',Cricket:'#c9a227'};
@@ -225,15 +264,16 @@ function render(){
   const sports=['All',...new Set(S.chans.map(c=>c.s))];if(!sports.includes(tab))tab='All';
   $('tabs').innerHTML=sports.map(s=>`<button class="tab" data-t="${esc(s)}" aria-pressed="${s===tab}">${esc(s)}</button>`).join('');
   $('banner').innerHTML=(!S.key?`<p class="note"><b>Demo mode.</b> These are sample titles to show how they get cleaned. Add your free YouTube API key in settings to load real highlights.</p>`:'')+errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
-  const list=items.filter(x=>(tab==='All'||x.sport===tab)&&(!S.onlyMatches||x.a||revealed.has(x.id)));
+  const list=items.filter(x=>(tab==='All'||x.sport===tab)&&(!S.onlyMatches||isHL(x)));
   if(!list.length){$('feed').innerHTML=`<p class="empty">${S.chans.length?'Nothing new here yet.':'Add a channel in settings to start.'}</p>`;return}
   let last='',h='';
   for(const x of list){
     const dl=dayLabel(x.at);if(dl!==last){h+=`<div class="day">${esc(dl)}</div>`;last=dl}
     const rv=revealed.has(x.id);
-    const name=x.a?`<u>${esc(x.a)}</u><i>vs</i><u>${esc(x.b)}</u>`:rv?esc(x.title):'Match video';
-    h+=`<button class="fx${seen.has(x.id)?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}">
-      <span class="teams${x.a||rv?'':' unk'}">${name}</span><span class="slot" aria-hidden="true">${seen.has(x.id)?'✓':'– –'}</span>
+    const sn=seen.has(x.id),bx=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
+    const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
+    h+=`<button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
+      <span class="match">${rows}</span>
       <span class="meta">${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
       ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
     </button>`;
@@ -263,7 +303,7 @@ $('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').
 $('save').addEventListener('click',()=>{
   S.key=$('key').value.trim();S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;
   for(const k of ['key','chans','onlyMatches','hideEnd','showTime'])LS.set(k,S[k]);
-  $('set').classList.remove('on');load();
+  $('set').classList.remove('on');load();ensureLogos();
 });
 
 /* ---------- spoiler-safe player ---------- */
@@ -316,7 +356,7 @@ const DEMO=[
  ['Inter stun Bayern in Munich | UCL Highlights','Soccer','Champions League',52]
 ].map(([title,sport,ch,h],i)=>({id:'demo'+i,title,sport,ch,at:new Date(now-h*H).toISOString()}));
 
-load();
+load();ensureLogos();
 }
 </script>
 </body>
