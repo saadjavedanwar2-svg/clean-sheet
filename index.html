@@ -67,6 +67,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .fx.seen .sc{color:var(--pitch)}
 .meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px}
 .meta .tag{color:var(--ink);font-weight:600}
+.wch{background:var(--pitch);color:#fff;font-weight:600;padding:0 8px;border-radius:999px}
 .reveal{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--dim);min-height:32px;padding:0;text-decoration:underline dotted}
 .empty{text-align:center;color:var(--dim);padding:48px 12px}
 .err{color:#ff8a8a;font-size:14px;margin:6px 2px}
@@ -116,6 +117,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <h3>Spoiler shields</h3>
     <label class="chk"><input type="checkbox" id="onlyMatches"> Match highlights only (hides Shorts, previews, press conferences, interviews and anything I can't identify as a match)</label>
     <label class="chk"><input type="checkbox" id="hideEnd"> Black out the last 15 seconds (YouTube end-screen cards show other results)</label>
+    <label class="chk"><input type="checkbox" id="topMask"> Always cover the top of the video (stronger title protection, but hides the broadcaster's scoreboard)</label>
     <label class="chk"><input type="checkbox" id="showTime"> Show elapsed time while playing (length can hint at extra time)</label>
     <button class="btn" id="save" style="width:100%;margin-top:16px">Save &amp; refresh</button>
   </div>
@@ -127,14 +129,20 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .stage{position:relative;flex:1;display:grid;place-items:center}
 .box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9}
 .box iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
-.tap{position:absolute;inset:0;z-index:2}
-.cover{position:absolute;inset:0;z-index:3;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
+.shield{position:absolute;left:0;right:0;top:0;height:max(30%,68px);z-index:2;background:linear-gradient(#000 82%,transparent)}
+.shield[hidden]{display:none}
+.tap{position:absolute;inset:0;z-index:3;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.rip{position:absolute;top:50%;transform:translateY(-50%);padding:10px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:800 22px/1 'Barlow Condensed',sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
+.rip.l{left:12%}.rip.r{right:12%}.rip.on{opacity:1}
+.cover{position:absolute;inset:0;z-index:4;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
 .cover[hidden]{display:none}
 .cover b{display:block;font:800 26px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px}
 .cover span{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}
 .bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
 .bar button{min-width:52px;height:52px;border-radius:14px;background:#1a2029;font-weight:600;padding:0 12px}
 .bar .main{background:var(--hi);color:#000;min-width:72px}
+.bar #wt[aria-pressed=true]{background:var(--pitch);color:#fff}
+.hint{text-align:center;color:var(--dim);font-size:13px;margin:0;padding:0 12px}
 .ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 .ptop b{flex:1;font:800 20px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #clock{color:var(--dim);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
@@ -143,7 +151,8 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
   <div class="ptop"><b id="pTitle"></b><button class="x" id="closeP" aria-label="Close player">×</button></div>
   <div class="stage"><div class="box">
     <div id="yt"></div>
-    <div class="tap" id="tap"></div>
+    <div class="shield" id="shield" hidden></div>
+    <div class="tap" id="tap"><span class="rip l" id="ripL"></span><span class="rip r" id="ripR"></span></div>
     <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button></div></div>
   </div></div>
   <div class="bar">
@@ -151,8 +160,10 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <button id="pp" class="main" aria-label="Play or pause">❚❚</button>
     <button id="fwd" aria-label="Forward 10 seconds">+10</button>
     <button id="snd" aria-label="Sound">Sound off</button>
+    <button id="wt" aria-pressed="false">Mark watched</button>
     <span id="clock" hidden>0:00</span>
   </div>
+  <p class="hint">Tap to pause · double-tap left or right to skip 5 s</p>
 </div>
 
 <script>
@@ -160,7 +171,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem('cs_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cs_'+k,JSON.stringify(v))}catch(e){}}};
 const PRESETS=[['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@SerieA','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
-let S={key:LS.get('key',''),chans:LS.get('chans',[{h:'@premierleague',s:'Soccer'},{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false)};
+let S={key:LS.get('key',''),chans:LS.get('chans',[{h:'@premierleague',s:'Soccer'},{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),topMask:LS.get('topMask',false)};
 let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[]));
 let tab=LS.get('tab','All'),items=[],errors=[];
 const $=id=>document.getElementById(id);
@@ -228,29 +239,34 @@ const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condens
 const NOT=/press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts?\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings/i;
 const isHL=x=>!!x.a&&HL.test(x.title)&&!NOT.test(x.title)&&(!(x.dur>=0)||x.dur>=90);
 
-/* ---------- team logos: ESPN team lists for soccer, flags for national sides ---------- */
-const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[.'’]/g,'').replace(/&/g,' and ').replace(/\b(fc|afc|cf|sc|ac|ssc|the|women|w|u19)\b/g,' ').replace(/\s+/g,' ').trim();
-const ALIAS=Object.fromEntries(Object.entries({'man city':'manchester city','man utd':'manchester united','man united':'manchester united','spurs':'tottenham hotspur','tottenham':'tottenham hotspur','nottm forest':'nottingham forest','notts forest':'nottingham forest','forest':'nottingham forest','wolves':'wolverhampton wanderers','brighton':'brighton and hove albion','psg':'paris saint-germain','paris sg':'paris saint-germain','inter':'internazionale','inter milan':'internazionale','barca':'barcelona','atletico':'atletico madrid','atleti':'atletico madrid','bayern':'bayern munich','leverkusen':'bayer leverkusen','dortmund':'borussia dortmund','bvb':'borussia dortmund','gladbach':'borussia monchengladbach','sheff utd':'sheffield united','sheff wed':'sheffield wednesday','west brom':'west bromwich albion','qpr':'queens park rangers','juve':'juventus','newcastle':'newcastle united','west ham':'west ham united','leeds':'leeds united','villa':'aston villa','palace':'crystal palace','sporting':'sporting cp','real':'real madrid'}).map(([k,v])=>[norm(k),norm(v)]));
+/* ---------- team logos: built-in ESPN club badges for soccer, flags for national sides ---------- */
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ø/g,'o').replace(/[.'’]/g,'').replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\b(fc|afc|cf|sc|ac|ssc|the|women|w|u19|u21)\b/g,' ').replace(/\s+/g,' ').trim();
 const FLAGS={};for(const[c,...ns]of[['in','india','ind'],['au','australia','aus'],['gb-eng','england','eng'],['pk','pakistan','pak'],['nz','new zealand','nz'],['za','south africa','sa','rsa'],['lk','sri lanka','sl'],['bd','bangladesh','ban'],['af','afghanistan','afg'],['zw','zimbabwe','zim'],['ie','ireland','ire'],['gb-sct','scotland','sco'],['gb-wls','wales'],['nl','netherlands','ned'],['np','nepal','nep'],['us','usa','united states'],['ae','uae','united arab emirates'],['om','oman'],['na','namibia','nam'],['ca','canada','can'],['br','brazil'],['ar','argentina'],['fr','france'],['de','germany'],['es','spain'],['pt','portugal'],['it','italy'],['be','belgium'],['hr','croatia'],['mx','mexico'],['jp','japan'],['ma','morocco'],['uy','uruguay'],['co','colombia'],['kr','south korea'],['sn','senegal'],['ng','nigeria'],['gh','ghana'],['eg','egypt'],['dk','denmark'],['ch','switzerland'],['se','sweden'],['no','norway'],['pl','poland'],['tr','turkey','turkiye']])for(const n of ns)FLAGS[norm(n)]=c;
-const LEAGUES=['eng.1','eng.2','esp.1','ita.1','ger.1','fra.1','ned.1','por.1','sco.1','usa.1','uefa.champions','uefa.europa'];
-let LOGO=LS.get('logos',null);
-async function ensureLogos(){
-  if(LOGO&&Date.now()-LOGO.at<7*864e5)return;
-  const idx={};
-  await Promise.all(LEAGUES.map(async l=>{try{
-    const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer/'+l+'/teams');const j=await r.json();
-    for(const {team:t} of j.sports?.[0]?.leagues?.[0]?.teams||[]){const href=t.logos?.[0]?.href;if(!href)continue;
-      for(const k of [t.displayName,t.shortDisplayName,t.name,t.location,t.nickname])if(k){const n=norm(k);if(n&&!idx[n])idx[n]=href}
-      if(t.abbreviation)idx['#'+t.abbreviation.toLowerCase()]=idx['#'+t.abbreviation.toLowerCase()]||href}
-  }catch(e){}}));
-  if(Object.keys(idx).length){LOGO={at:Date.now(),idx};LS.set('logos',LOGO);render()}
+/* ESPN team ids, copied from ESPN's league team lists (Dec 2026). Logo = a.espncdn.com/i/teamlogos/soccer/500/<id>.png */
+const TEAMS=[
+[349,'AFC Bournemouth','Bournemouth'],[359,'Arsenal'],[362,'Aston Villa','Villa'],[337,'Brentford'],[331,'Brighton & Hove Albion','Brighton'],[363,'Chelsea'],[388,'Coventry City','Coventry'],[384,'Crystal Palace','Palace'],[368,'Everton'],[370,'Fulham'],[306,'Hull City','Hull'],[373,'Ipswich Town','Ipswich'],[357,'Leeds United','Leeds'],[364,'Liverpool'],[382,'Manchester City','Man City'],[360,'Manchester United','Man Utd','Man United'],[361,'Newcastle United','Newcastle'],[393,'Nottingham Forest','Nottm Forest','Notts Forest','Forest'],[366,'Sunderland'],[367,'Tottenham Hotspur','Tottenham','Spurs'],
+[392,'Birmingham City','Birmingham'],[365,'Blackburn Rovers','Blackburn'],[358,'Bolton Wanderers','Bolton'],[333,'Bristol City'],[379,'Burnley'],[347,'Cardiff City','Cardiff'],[372,'Charlton Athletic','Charlton'],[374,'Derby County','Derby'],[314,'Lincoln City','Lincoln'],[369,'Middlesbrough','Boro'],[391,'Millwall'],[381,'Norwich City','Norwich'],[385,'Portsmouth'],[394,'Preston North End','Preston'],[334,'Queens Park Rangers','QPR'],[398,'Sheffield United','Sheffield Utd','Sheff Utd'],[376,'Southampton'],[336,'Stoke City','Stoke'],[318,'Swansea City','Swansea'],[395,'Watford'],[383,'West Bromwich Albion','West Brom'],[371,'West Ham United','West Ham'],[380,'Wolverhampton Wanderers','Wolves'],[352,'Wrexham'],
+[96,'Alavés'],[93,'Athletic Club','Athletic Bilbao','Athletic'],[1068,'Atlético Madrid','Atletico','Atleti'],[83,'Barcelona','Barca'],[85,'Celta Vigo','Celta'],[90,'Deportivo','Deportivo La Coruna'],[3751,'Elche'],[88,'Espanyol'],[2922,'Getafe'],[1538,'Levante'],[99,'Málaga'],[97,'Osasuna'],[87,'Racing Santander'],[101,'Rayo Vallecano','Rayo'],[244,'Real Betis','Betis'],[86,'Real Madrid','Real'],[89,'Real Sociedad'],[243,'Sevilla'],[94,'Valencia'],[102,'Villarreal'],
+[103,'AC Milan','Milan'],[104,'AS Roma','Roma'],[105,'Atalanta'],[107,'Bologna'],[2925,'Cagliari'],[2572,'Como'],[109,'Fiorentina'],[4057,'Frosinone'],[3263,'Genoa'],[110,'Internazionale','Inter Milan','Inter'],[111,'Juventus','Juve'],[112,'Lazio'],[113,'Lecce'],[4007,'Monza'],[114,'Napoli'],[115,'Parma'],[3997,'Sassuolo'],[239,'Torino'],[118,'Udinese'],[17530,'Venezia'],
+[598,'Union Berlin','1. FC Union Berlin'],[131,'Bayer Leverkusen','Leverkusen'],[132,'Bayern Munich','Bayern','Bayern München'],[124,'Borussia Dortmund','Dortmund','BVB'],[268,'Borussia Mönchengladbach','Gladbach'],[125,'Eintracht Frankfurt','Frankfurt'],[3841,'Augsburg'],[122,'Cologne','Köln'],[127,'Hamburg SV','Hamburg','HSV'],[2950,'Mainz'],[11420,'RB Leipzig','Leipzig'],[126,'Freiburg'],[3307,'Paderborn'],[10388,'SV Elversberg','Elversberg'],[133,'Schalke'],[7911,'TSG Hoffenheim','Hoffenheim'],[134,'VfB Stuttgart','Stuttgart'],[137,'Werder Bremen','Bremen'],
+[172,'AJ Auxerre','Auxerre'],[174,'AS Monaco','Monaco'],[7868,'Angers'],[6997,'Brest'],[3236,'Le Havre'],[2697,'Le Mans'],[175,'Lens'],[166,'Lille'],[273,'Lorient'],[167,'Lyon','Olympique Lyonnais'],[176,'Marseille','Olympique de Marseille'],[2502,'Nice'],[6851,'Paris FC'],[160,'Paris Saint-Germain','PSG','Paris SG'],[169,'Stade Rennais','Rennes'],[180,'Strasbourg'],[179,'Toulouse'],[170,'Troyes'],
+[887,'AEK Athens'],[2980,'Bodo/Glimt','Bodø/Glimt'],[570,'Club Brugge','Brugge'],[437,'FC Porto','Porto'],[436,'Fenerbahce'],[432,'Galatasaray'],[4411,'LASK Linz','LASK'],[21922,'Sabah'],[493,'Shakhtar Donetsk','Shakhtar'],[494,'Slavia Prague','Slavia Praha'],[521,'Slovan Bratislava'],[2250,'Sporting CP','Sporting','Sporting Lisbon'],[510,'Viking'],
+[2726,'ADO Den Haag'],[140,'AZ Alkmaar','AZ'],[139,'Ajax Amsterdam','Ajax'],[2566,'Excelsior'],[145,'Groningen'],[152,'Twente'],[153,'Utrecht'],[143,'Fortuna Sittard'],[3706,'Go Ahead Eagles'],[146,'Heerenveen'],[147,'NEC Nijmegen','NEC'],[2565,'PEC Zwolle'],[3736,'Cambuur'],[142,'Feyenoord Rotterdam','Feyenoord'],[148,'PSV Eindhoven','PSV'],[151,'Sparta Rotterdam'],[3735,'Telstar'],[156,'Willem II'],
+[21607,'Académico de Viseu'],[21613,'Alverca'],[15784,'Arouca'],[1929,'Benfica'],[2994,'Braga'],[3472,'CD Nacional','Nacional'],[21581,'Casa Pia'],[12216,'Estoril'],[21610,'Estrela'],[12698,'Famalicao'],[3699,'Gil Vicente'],[552,'Maritimo'],[3696,'Moreirense'],[3822,'Rio Ave'],[12215,'Santa Clara'],[5309,'Vitória de Guimaraes','Vitoria Guimaraes'],
+[263,'Aberdeen'],[256,'Celtic'],[261,'Dundee'],[264,'Dundee United','Dundee Utd'],[254,'Falkirk'],[262,'Heart of Midlothian','Hearts'],[258,'Hibernian','Hibs'],[260,'Kilmarnock'],[266,'Motherwell'],[257,'Rangers'],[267,'St Johnstone'],[250,'St Mirren']];
+const IDX={};for(const[id,...ns]of TEAMS)for(const n of ns){const k=norm(n);if(k&&!(k in IDX))IDX[k]=id}
+const AMBIG=new Set(['paris']);   /* "Paris" alone could be PSG or Paris FC: show initials rather than guess */
+for(const k of AMBIG)delete IDX[k];
+const LOGO_URL=id=>'https://a.espncdn.com/i/teamlogos/soccer/500/'+id+'.png';
+function soccerId(name){
+  const n=norm(name);if(n in IDX)return IDX[n];if(n.length<4||AMBIG.has(n))return null;
+  const ids=new Set(Object.keys(IDX).filter(k=>k.startsWith(n+' ')||k.endsWith(' '+n)).map(k=>IDX[k]));
+  return ids.size===1?[...ids][0]:null;   /* only use a partial match when it points to exactly one club */
 }
 function logoFor(name,sport){
-  const n=norm(name),flag=FLAGS[n];
-  if(sport==='Cricket'||!LOGO){if(flag)return{flag:'https://flagcdn.com/w80/'+flag+'.png'};if(!LOGO)return null}
-  const I=LOGO.idx,a=ALIAS[n]||n;
-  const hit=I[a]||I[n]||I['#'+n]||I[Object.keys(I).find(k=>k.startsWith(a+' ')||k.endsWith(' '+a))];
-  return hit?{img:hit}:flag?{flag:'https://flagcdn.com/w80/'+flag+'.png'}:null;
+  const flag=FLAGS[norm(name)],F=flag&&{flag:'https://flagcdn.com/w80/'+flag+'.png'};
+  if(sport==='Cricket')return F||null;
+  const id=soccerId(name);return id?{img:LOGO_URL(id)}:F||null;
 }
 function mono(name){const w=name.split(/\s+/);const t=w.length>1?w.slice(0,2).map(x=>x[0]).join(''):name.slice(0,3);let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return `<span class="lg mono" style="--mc:hsl(${h} 40% 30%)">${esc(t.toUpperCase())}</span>`}
 function badge(name,sport){const l=logoFor(name,sport);if(!l)return mono(name);const u=l.img||l.flag;return `<span class="lg${l.flag?' flag':''}" data-n="${esc(name)}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`}
@@ -274,7 +290,7 @@ function render(){
     const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
     h+=`<button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
       <span class="match">${rows}</span>
-      <span class="meta">${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
+      <span class="meta">${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
       ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
     </button>`;
   }
@@ -295,53 +311,83 @@ function drawChans(){
   $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s])=>`<button data-h="${esc(h)}" data-s="${esc(s)}">+ ${esc(h)}</button>`).join('');
 }
 function addChan(h,s){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push({h,s});drawChans()}
-$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;drawChans();$('set').classList.add('on')});
+$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('topMask').checked=S.topMask;drawChans();$('set').classList.add('on')});
 $('closeSet').addEventListener('click',()=>$('set').classList.remove('on'));
 $('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){S.chans.splice(+b.dataset.del,1);drawChans()}});
 $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s)});
 $('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').value);$('handle').value=''});
 $('save').addEventListener('click',()=>{
-  S.key=$('key').value.trim();S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;
-  for(const k of ['key','chans','onlyMatches','hideEnd','showTime'])LS.set(k,S[k]);
-  $('set').classList.remove('on');load();ensureLogos();
+  S.key=$('key').value.trim();S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.topMask=$('topMask').checked;
+  for(const k of ['key','chans','onlyMatches','hideEnd','showTime','topMask'])LS.set(k,S[k]);
+  $('set').classList.remove('on');load();
 });
 
 /* ---------- spoiler-safe player ---------- */
-let P=null,cur=null,ticker=null,ready=false,muted=true;
+let P=null,cur=null,ticker=null,ready=false,muted=true,shieldT=null,lastSt=-1;
 const cover=(msg,btn)=>{$('cover').hidden=false;$('cMsg').textContent=msg;$('cBtn').textContent=btn||'Play';$('cBtn').hidden=!btn};
 const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+/* YouTube flashes the video title over the top of the player whenever playback starts, resumes or jumps.
+   The shield blacks out that strip for a few seconds each time (or always, if the setting is on). */
+function shield(ms){clearTimeout(shieldT);$('shield').hidden=false;if(S.topMask)return;shieldT=setTimeout(()=>{$('shield').hidden=true},ms||5000)}
+function markSeen(on){if(!cur||cur.demo)return;on?seen.add(cur.id):seen.delete(cur.id);LS.set('seen',[...seen].slice(-500));wtBtn()}
+function wtBtn(){const on=!!cur&&seen.has(cur.id);$('wt').setAttribute('aria-pressed',on);$('wt').textContent=on?'Watched ✓':'Mark watched'}
 function openPlayer(x){
-  if(!x)return;cur=x;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
-  $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;
+  if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
+  $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
+  $('shield').hidden=!S.topMask;
   if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
   cover('Loading…');
   if(!window.YT||!YT.Player){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>mk(x.id);return}
-  if(P&&ready){P.loadVideoById(x.id);muted=true;P.mute();$('snd').textContent='Sound off'}else mk(x.id);
+  if(P&&ready){muted=true;P.mute();$('snd').textContent='Sound off';P.loadVideoById(x.id)}else mk(x.id);
 }
 function mk(id){
   ready=false;muted=true;$('snd').textContent='Sound off';
   P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
-    events:{onReady:e=>{ready=true;e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1)cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
+    events:{onReady:e=>{ready=true;e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1&&$('player').classList.contains('on'))cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
 }
 function onState(e){
   const st=e.data;$('pp').textContent=st===1?'❚❚':'▶';
-  if(st===1){$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400)}
+  if(!$('player').classList.contains('on'))return;
+  if(st===1){if(lastSt!==1)shield();$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400)}
   else if(st===2)cover('Paused','Resume');
   else if(st===0)finish();
-  else if(st===3&&$('cover').hidden===false)cover('Loading…');
+  else if(st===3){shield(60000);if(!$('cover').hidden)cover('Loading…')}
+  lastSt=st;
 }
 function tick(){
   if(!P?.getCurrentTime)return;const t=P.getCurrentTime(),d=P.getDuration();$('clock').textContent=fmt(t);
+  if(d>0&&t/d>=0.6&&!seen.has(cur.id))markSeen(true);      /* watched most of it: count it as watched */
   if(S.hideEnd&&d>40&&d-t<15)finish();
 }
-function finish(){if(cur){seen.add(cur.id);LS.set('seen',[...seen].slice(-500))}closePlayer();render()}
-function closePlayer(){clearInterval(ticker);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…')}
+function finish(){markSeen(true);closePlayer()}
+function closePlayer(){clearInterval(ticker);clearTimeout(shieldT);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
 const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
-$('tap').addEventListener('click',toggle);$('pp').addEventListener('click',toggle);
-$('cBtn').addEventListener('click',()=>{try{P.playVideo()}catch(e){}});
-$('back').addEventListener('click',()=>P?.seekTo&&P.seekTo(Math.max(0,P.getCurrentTime()-10),true));
-$('fwd').addEventListener('click',()=>{if(!P?.seekTo)return;const t=P.getCurrentTime()+10,d=P.getDuration();P.seekTo(S.hideEnd?Math.min(t,d-16):t,true)});
+function seekBy(sec){
+  if(!P?.getCurrentTime)return false;const d=P.getDuration(),max=S.hideEnd&&d>40?d-16:d-1;
+  shield();P.seekTo(Math.max(0,Math.min(P.getCurrentTime()+sec,max)),true);return true;
+}
+/* tap = pause/resume; double-tap left/right = back/forward 5 s; keep tapping to add 5 s each time */
+let lastTap=0,lastSide=0,single=null,burstUntil=0,burst=0,ripT=null;
+function nudge(side){
+  if(!seekBy(5*side))return;burst+=5;
+  const el=side<0?$('ripL'):$('ripR'),other=side<0?$('ripR'):$('ripL');
+  other.classList.remove('on');el.textContent=(side<0?'−':'+')+burst+' s';el.classList.add('on');
+  clearTimeout(ripT);ripT=setTimeout(()=>{el.classList.remove('on');burst=0},650);
+}
+$('tap').addEventListener('click',e=>{
+  const r=e.currentTarget.getBoundingClientRect(),side=e.clientX-r.left<r.width/2?-1:1,now=Date.now();
+  if(now<burstUntil&&side===lastSide){burstUntil=now+650;lastTap=now;nudge(side);return}
+  if(single&&now-lastTap<300&&side===lastSide){clearTimeout(single);single=null;burst=0;burstUntil=now+650;lastTap=now;nudge(side);return}
+  clearTimeout(single);lastTap=now;lastSide=side;burstUntil=0;
+  single=setTimeout(()=>{single=null;toggle()},300);
+});
+$('pp').addEventListener('click',toggle);
+$('cBtn').addEventListener('click',e=>{e.stopPropagation();try{P.playVideo()}catch(err){}});
+$('cover').addEventListener('click',()=>{if(!$('cBtn').hidden)try{P.playVideo()}catch(err){}});
+$('back').addEventListener('click',()=>seekBy(-10));
+$('fwd').addEventListener('click',()=>seekBy(10));
 $('snd').addEventListener('click',()=>{if(!P)return;muted?P.unMute():P.mute();muted=!muted;$('snd').textContent=muted?'Sound off':'Sound on'});
+$('wt').addEventListener('click',()=>markSeen(!(cur&&seen.has(cur.id))));
 $('closeP').addEventListener('click',closePlayer);
 
 /* ---------- demo titles (sample data, not real results) ---------- */
@@ -356,7 +402,7 @@ const DEMO=[
  ['Inter stun Bayern in Munich | UCL Highlights','Soccer','Champions League',52]
 ].map(([title,sport,ch,h],i)=>({id:'demo'+i,title,sport,ch,at:new Date(now-h*H).toISOString()}));
 
-load();ensureLogos();
+load();
 }
 </script>
 </body>
