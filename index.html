@@ -103,7 +103,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
   <div class="panel">
     <div class="row"><h2 id="setT" style="flex:1">Settings</h2><button class="x" id="closeSet" aria-label="Close">×</button></div>
     <h3>YouTube API key</h3>
-    <p>Free, about 5 minutes: go to <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>, enable <i>YouTube Data API v3</i>, then Credentials → Create credentials → API key. Paste it here. It's only stored on this phone.</p>
+    <p>A key is built in, so you can leave this as it is. To use your own instead, paste it here (leave it empty to go back to the built-in one).</p>
     <input class="field" id="key" type="password" autocomplete="off" placeholder="AIza…">
     <h3>Channels</h3>
     <div id="chans"></div>
@@ -170,8 +170,16 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 {
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem('cs_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cs_'+k,JSON.stringify(v))}catch(e){}}};
-const PRESETS=[['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@SerieA','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
-let S={key:LS.get('key',''),chans:LS.get('chans',[{h:'@premierleague',s:'Soccer'},{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),topMask:LS.get('topMask',false)};
+const DEFAULT_KEY='AIzaSyDmEt0B3XFnOw-XtqeGPd_Q-JH9tW9l7Jc';
+const BUILTIN=[{h:'@fuboTVOfficial',s:'Soccer',need:2},{h:'@DAZNFootball',s:'Soccer',need:1}];
+if(!LS.get('mig4',false)){   /* one-time: switch to the built-in key and add the built-in channels */
+  LS.set('key',DEFAULT_KEY);
+  const ch=LS.get('chans',null);
+  if(ch){for(const b of [...BUILTIN].reverse()){const e=ch.find(c=>c.h.toLowerCase()===b.h.toLowerCase());e?e.need=b.need:ch.unshift({...b})}LS.set('chans',ch)}
+  LS.set('mig4',true);
+}
+const PRESETS=[['@fuboTVOfficial','Soccer',2],['@DAZNFootball','Soccer',1],['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@SerieA','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
+let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),topMask:LS.get('topMask',false)};
 let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[]));
 let tab=LS.get('tab','All'),items=[],errors=[];
 const $=id=>document.getElementById(id);
@@ -198,6 +206,14 @@ function clean(title){
     const L=m[1].split(SEP),R=m[2].split(SEP);a=team(L[L.length-1],1);b=team(R[0],0);
   }else if(m=t.match(/^(.*?)(?<![\d:])(\d{1,2})\s?[-–—]\s?(\d{1,2})(?![\d:])(.*)$/)){
     const L=m[1].split(SEP),R=m[4].split(SEP);a=team(L[L.length-1],1);b=team(R[0],0);
+  }else{
+    /* DAZN style: "Internazionale - Arsenal", "FC Porto x Man. City". A dash or x appears in ordinary
+       sentences too, so only accept it when at least one side is a club or country we recognise. */
+    for(const seg of t.split(SEP)){
+      const k=seg.match(/^(.+?)\s(?:-|x)\s(.+)$/);if(!k)continue;
+      const p=team(k[1],1),q=team(k[2],0);
+      if(p&&q&&(knownTeam(p)||knownTeam(q))){a=p;b=q;break}
+    }
   }
   const tags=[];for(const[n,r]of COMP)if(r.test(t)){tags.push(n);break}
   const f=t.match(/\b(\d+(?:st|nd|rd|th))\s+(test|odi|t20i?)\b/i);
@@ -225,7 +241,7 @@ async function load(){
   $('feed').innerHTML='<p class="empty">Checking the fixtures…</p>';
   const res=await Promise.all(S.chans.map(async c=>{
     try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50});
-      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s,dur:-1}));
+      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s,need:c.need||0,dur:-1}));
       try{const d=await api('videos',{part:'contentDetails',id:vids.map(v=>v.id).join(','),maxResults:50});const m={};for(const v of d.items)m[v.id]=secs(v.contentDetails.duration);for(const v of vids)v.dur=m[v.id]??-1}catch(e){}
       return vids;
     }catch(e){errors.push(c.h+': '+e.message);return[]}
@@ -236,8 +252,13 @@ async function load(){
 
 const secs=iso=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
 const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condensed|match report|full match|mini.?match|\bhls?\b|\bday \d\b/i;
-const NOT=/press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts?\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings/i;
-const isHL=x=>!!x.a&&HL.test(x.title)&&!NOT.test(x.title)&&(!(x.dur>=0)||x.dur>=90);
+const NOT=/press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings|how the|unfolded|everything you need|the story|classic final|ultimate/i;
+const longEnough=(x,sec)=>!(x.dur>=0)||x.dur>=sec;
+function isHL(x){
+  if(!x.a||NOT.test(x.title))return false;
+  if(x.need){const k=(soccerId(x.a)?1:0)+(soccerId(x.b)?1:0);return k>=x.need&&longEnough(x,120)}
+  return HL.test(x.title)&&longEnough(x,90);
+}
 
 /* ---------- team logos: built-in ESPN club badges for soccer, flags for national sides ---------- */
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ø/g,'o').replace(/[.'’]/g,'').replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\b(fc|afc|cf|sc|ac|ssc|the|women|w|u19|u21)\b/g,' ').replace(/\s+/g,' ').trim();
@@ -246,12 +267,12 @@ const FLAGS={};for(const[c,...ns]of[['in','india','ind'],['au','australia','aus'
 const TEAMS=[
 [349,'AFC Bournemouth','Bournemouth'],[359,'Arsenal'],[362,'Aston Villa','Villa'],[337,'Brentford'],[331,'Brighton & Hove Albion','Brighton'],[363,'Chelsea'],[388,'Coventry City','Coventry'],[384,'Crystal Palace','Palace'],[368,'Everton'],[370,'Fulham'],[306,'Hull City','Hull'],[373,'Ipswich Town','Ipswich'],[357,'Leeds United','Leeds'],[364,'Liverpool'],[382,'Manchester City','Man City'],[360,'Manchester United','Man Utd','Man United'],[361,'Newcastle United','Newcastle'],[393,'Nottingham Forest','Nottm Forest','Notts Forest','Forest'],[366,'Sunderland'],[367,'Tottenham Hotspur','Tottenham','Spurs'],
 [392,'Birmingham City','Birmingham'],[365,'Blackburn Rovers','Blackburn'],[358,'Bolton Wanderers','Bolton'],[333,'Bristol City'],[379,'Burnley'],[347,'Cardiff City','Cardiff'],[372,'Charlton Athletic','Charlton'],[374,'Derby County','Derby'],[314,'Lincoln City','Lincoln'],[369,'Middlesbrough','Boro'],[391,'Millwall'],[381,'Norwich City','Norwich'],[385,'Portsmouth'],[394,'Preston North End','Preston'],[334,'Queens Park Rangers','QPR'],[398,'Sheffield United','Sheffield Utd','Sheff Utd'],[376,'Southampton'],[336,'Stoke City','Stoke'],[318,'Swansea City','Swansea'],[395,'Watford'],[383,'West Bromwich Albion','West Brom'],[371,'West Ham United','West Ham'],[380,'Wolverhampton Wanderers','Wolves'],[352,'Wrexham'],
-[96,'Alavés'],[93,'Athletic Club','Athletic Bilbao','Athletic'],[1068,'Atlético Madrid','Atletico','Atleti'],[83,'Barcelona','Barca'],[85,'Celta Vigo','Celta'],[90,'Deportivo','Deportivo La Coruna'],[3751,'Elche'],[88,'Espanyol'],[2922,'Getafe'],[1538,'Levante'],[99,'Málaga'],[97,'Osasuna'],[87,'Racing Santander'],[101,'Rayo Vallecano','Rayo'],[244,'Real Betis','Betis'],[86,'Real Madrid','Real'],[89,'Real Sociedad'],[243,'Sevilla'],[94,'Valencia'],[102,'Villarreal'],
+[96,'Alavés'],[93,'Athletic Club','Athletic Bilbao','Athletic','Bilbao'],[1068,'Atlético Madrid','Atletico','Atleti','Atl. Madrid'],[83,'Barcelona','Barca'],[85,'Celta Vigo','Celta'],[90,'Deportivo','Deportivo La Coruna'],[3751,'Elche'],[88,'Espanyol'],[2922,'Getafe'],[1538,'Levante'],[99,'Málaga'],[97,'Osasuna'],[87,'Racing Santander'],[101,'Rayo Vallecano','Rayo'],[244,'Real Betis','Betis'],[86,'Real Madrid','Real'],[89,'Real Sociedad'],[243,'Sevilla'],[94,'Valencia'],[102,'Villarreal'],
 [103,'AC Milan','Milan'],[104,'AS Roma','Roma'],[105,'Atalanta'],[107,'Bologna'],[2925,'Cagliari'],[2572,'Como'],[109,'Fiorentina'],[4057,'Frosinone'],[3263,'Genoa'],[110,'Internazionale','Inter Milan','Inter'],[111,'Juventus','Juve'],[112,'Lazio'],[113,'Lecce'],[4007,'Monza'],[114,'Napoli'],[115,'Parma'],[3997,'Sassuolo'],[239,'Torino'],[118,'Udinese'],[17530,'Venezia'],
 [598,'Union Berlin','1. FC Union Berlin'],[131,'Bayer Leverkusen','Leverkusen'],[132,'Bayern Munich','Bayern','Bayern München'],[124,'Borussia Dortmund','Dortmund','BVB'],[268,'Borussia Mönchengladbach','Gladbach'],[125,'Eintracht Frankfurt','Frankfurt'],[3841,'Augsburg'],[122,'Cologne','Köln'],[127,'Hamburg SV','Hamburg','HSV'],[2950,'Mainz'],[11420,'RB Leipzig','Leipzig'],[126,'Freiburg'],[3307,'Paderborn'],[10388,'SV Elversberg','Elversberg'],[133,'Schalke'],[7911,'TSG Hoffenheim','Hoffenheim'],[134,'VfB Stuttgart','Stuttgart'],[137,'Werder Bremen','Bremen'],
 [172,'AJ Auxerre','Auxerre'],[174,'AS Monaco','Monaco'],[7868,'Angers'],[6997,'Brest'],[3236,'Le Havre'],[2697,'Le Mans'],[175,'Lens'],[166,'Lille'],[273,'Lorient'],[167,'Lyon','Olympique Lyonnais'],[176,'Marseille','Olympique de Marseille'],[2502,'Nice'],[6851,'Paris FC'],[160,'Paris Saint-Germain','PSG','Paris SG'],[169,'Stade Rennais','Rennes'],[180,'Strasbourg'],[179,'Toulouse'],[170,'Troyes'],
 [887,'AEK Athens'],[2980,'Bodo/Glimt','Bodø/Glimt'],[570,'Club Brugge','Brugge'],[437,'FC Porto','Porto'],[436,'Fenerbahce'],[432,'Galatasaray'],[4411,'LASK Linz','LASK'],[21922,'Sabah'],[493,'Shakhtar Donetsk','Shakhtar'],[494,'Slavia Prague','Slavia Praha'],[521,'Slovan Bratislava'],[2250,'Sporting CP','Sporting','Sporting Lisbon'],[510,'Viking'],
-[2726,'ADO Den Haag'],[140,'AZ Alkmaar','AZ'],[139,'Ajax Amsterdam','Ajax'],[2566,'Excelsior'],[145,'Groningen'],[152,'Twente'],[153,'Utrecht'],[143,'Fortuna Sittard'],[3706,'Go Ahead Eagles'],[146,'Heerenveen'],[147,'NEC Nijmegen','NEC'],[2565,'PEC Zwolle'],[3736,'Cambuur'],[142,'Feyenoord Rotterdam','Feyenoord'],[148,'PSV Eindhoven','PSV'],[151,'Sparta Rotterdam'],[3735,'Telstar'],[156,'Willem II'],
+[2726,'ADO Den Haag'],[140,'AZ Alkmaar','AZ'],[139,'Ajax Amsterdam','Ajax'],[2566,'Excelsior'],[145,'Groningen'],[152,'Twente'],[153,'Utrecht'],[143,'Fortuna Sittard'],[3706,'Go Ahead Eagles'],[146,'Heerenveen'],[147,'NEC Nijmegen','NEC'],[2565,'PEC Zwolle'],[3736,'Cambuur'],[142,'Feyenoord Rotterdam','Feyenoord'],[148,'PSV Eindhoven','PSV','Eindhoven'],[151,'Sparta Rotterdam'],[3735,'Telstar'],[156,'Willem II'],
 [21607,'Académico de Viseu'],[21613,'Alverca'],[15784,'Arouca'],[1929,'Benfica'],[2994,'Braga'],[3472,'CD Nacional','Nacional'],[21581,'Casa Pia'],[12216,'Estoril'],[21610,'Estrela'],[12698,'Famalicao'],[3699,'Gil Vicente'],[552,'Maritimo'],[3696,'Moreirense'],[3822,'Rio Ave'],[12215,'Santa Clara'],[5309,'Vitória de Guimaraes','Vitoria Guimaraes'],
 [263,'Aberdeen'],[256,'Celtic'],[261,'Dundee'],[264,'Dundee United','Dundee Utd'],[254,'Falkirk'],[262,'Heart of Midlothian','Hearts'],[258,'Hibernian','Hibs'],[260,'Kilmarnock'],[266,'Motherwell'],[257,'Rangers'],[267,'St Johnstone'],[250,'St Mirren']];
 const IDX={};for(const[id,...ns]of TEAMS)for(const n of ns){const k=norm(n);if(k&&!(k in IDX))IDX[k]=id}
@@ -263,6 +284,7 @@ function soccerId(name){
   const ids=new Set(Object.keys(IDX).filter(k=>k.startsWith(n+' ')||k.endsWith(' '+n)).map(k=>IDX[k]));
   return ids.size===1?[...ids][0]:null;   /* only use a partial match when it points to exactly one club */
 }
+function knownTeam(name){return !!(soccerId(name)||FLAGS[norm(name)])}
 function logoFor(name,sport){
   const flag=FLAGS[norm(name)],F=flag&&{flag:'https://flagcdn.com/w80/'+flag+'.png'};
   if(sport==='Cricket')return F||null;
@@ -308,16 +330,16 @@ $('refresh').addEventListener('click',()=>load());
 /* ---------- settings ---------- */
 function drawChans(){
   $('chans').innerHTML=S.chans.length?S.chans.map((c,i)=>`<div class="chan"><b>${esc(c.h)}</b><small>${esc(c.s)}</small><button class="x" data-del="${i}" aria-label="Remove ${esc(c.h)}">×</button></div>`).join(''):'<p>No channels yet.</p>';
-  $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s])=>`<button data-h="${esc(h)}" data-s="${esc(s)}">+ ${esc(h)}</button>`).join('');
+  $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s,n])=>`<button data-h="${esc(h)}" data-s="${esc(s)}" data-n="${n||0}">+ ${esc(h)}</button>`).join('');
 }
-function addChan(h,s){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push({h,s});drawChans()}
+function addChan(h,s,need){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push(need?{h,s,need}:{h,s});drawChans()}
 $('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('topMask').checked=S.topMask;drawChans();$('set').classList.add('on')});
 $('closeSet').addEventListener('click',()=>$('set').classList.remove('on'));
 $('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){S.chans.splice(+b.dataset.del,1);drawChans()}});
-$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s)});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s,+b.dataset.n||0)});
 $('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').value);$('handle').value=''});
 $('save').addEventListener('click',()=>{
-  S.key=$('key').value.trim();S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.topMask=$('topMask').checked;
+  S.key=$('key').value.trim()||DEFAULT_KEY;S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.topMask=$('topMask').checked;
   for(const k of ['key','chans','onlyMatches','hideEnd','showTime','topMask'])LS.set(k,S[k]);
   $('set').classList.remove('on');load();
 });
