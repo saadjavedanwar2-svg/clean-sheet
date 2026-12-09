@@ -134,7 +134,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .tap{position:absolute;inset:0;z-index:3;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .rip{position:absolute;top:50%;transform:translateY(-50%);padding:10px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:800 22px/1 'Barlow Condensed',sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
 .rip.l{left:12%}.rip.r{right:12%}.rip.on{opacity:1}
-.cover{position:absolute;inset:0;z-index:4;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
+.cover{position:absolute;inset:0;z-index:6;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
 .cover[hidden]{display:none}
 .cover b{display:block;font:800 26px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px}
 .cover span{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}
@@ -149,17 +149,21 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .player.full .ptop,.player.full .bar,.player.full .hint,.player.full .seekrow{display:none}
 .seekrow{padding:10px 16px 0}
 .seek{display:block;width:100%;height:44px;margin:0;accent-color:var(--hi);background:transparent;cursor:pointer;touch-action:none}
-.cseek{display:none;margin:16px auto 0;width:min(420px,60vmax)}
-.player.full .cseek{display:block}
 .player.full .stage{position:fixed;left:0;top:0;width:100vw;height:100dvh}
 .player.full .box{width:min(100vw,calc(100dvh*16/9))}
 @media (orientation:portrait){
   .player.full .stage{width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
   .player.full .box{width:min(100dvh,calc(100vw*16/9))}
 }
-.fsrow{display:none;gap:10px;justify-content:center;margin-top:12px}
-.player.full .fsrow{display:flex}
-.fsrow button{min-height:44px;padding:0 16px;border-radius:12px;background:#1a2029;color:#fff;font-weight:600}
+/* tap the video: see-through controls appear for 3 s (they stay while paused); nothing is blacked out */
+.ctl{position:absolute;inset:0;z-index:5;display:grid;grid-template-rows:1fr auto;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(transparent 60%,rgba(0,0,0,.5))}
+.ctl.on{opacity:1}
+.ctl.on .big,.ctl.on .ctlbot{pointer-events:auto}
+.big{align-self:center;justify-self:center;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:26px;display:grid;place-items:center}
+.ctlbot{display:none;padding:0 16px 10px}
+.player.full .ctlbot{display:block}
+.ctlbot .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.ctlbot button{min-height:40px;padding:0 14px;border-radius:12px;background:rgba(26,32,41,.8);color:#fff;font-weight:600;font-size:14px}
 .ptop b{flex:1;font:800 20px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #clock{color:var(--dim);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
 </style>
@@ -169,7 +173,8 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <div id="yt"></div>
     <div class="shield" id="shield" hidden></div>
     <div class="tap" id="tap"><span class="rip l" id="ripL"></span><span class="rip r" id="ripR"></span></div>
-    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button><div class="fsrow"><button id="cSnd">Sound off</button><button id="cSh" aria-pressed="true">Title hider: on</button><button id="cExit">Exit full screen</button></div><div class="cseek"><input type="range" class="seek" id="cSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div></div></div>
+    <div class="ctl" id="ctl"><button class="big" id="big" aria-label="Pause">❚❚</button><div class="ctlbot"><input type="range" class="seek" id="cSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"><div class="row"><button id="cSnd">Sound off</button><button id="cSh" aria-pressed="true">Title hider: on</button><button id="cExit">Exit full screen</button></div></div></div>
+    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button></div></div>
   </div></div>
   <div class="seekrow"><input type="range" class="seek" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div>
   <div class="bar">
@@ -182,7 +187,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <button id="wt" aria-pressed="false">Mark watched</button>
     <span id="clock" hidden>0:00</span>
   </div>
-  <p class="hint">Tap to pause · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
+  <p class="hint">Tap for controls · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
 </div>
 
 <script>
@@ -376,7 +381,7 @@ function openPlayer(x){
   if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
   $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
   $('shield').hidden=S.noShield||!S.topMask;shLabel();
-  dragging=false;$('seek').value=$('cSeek').value=0;
+  dragging=false;$('seek').value=$('cSeek').value=0;hideCtl();
   if(touch.matches&&landscape.matches)enterFull(false);
   if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
   cover('Loading…');
@@ -385,14 +390,14 @@ function openPlayer(x){
 }
 function mk(id){
   ready=false;muted=true;sndLabel();
-  P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
-    events:{onReady:e=>{ready=true;e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1&&$('player').classList.contains('on'))cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
+  P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:1,controls:0,rel:0,cc_load_policy:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
+    events:{onReady:e=>{ready=true;noCC();e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1&&$('player').classList.contains('on'))cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
 }
 function onState(e){
-  const st=e.data;$('pp').textContent=st===1?'❚❚':'▶';
+  const st=e.data;$('pp').textContent=$('big').textContent=st===1?'❚❚':'▶';$('big').setAttribute('aria-label',st===1?'Pause':'Play');
   if(!$('player').classList.contains('on'))return;
-  if(st===1){if(lastSt!==1)shield();$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400)}
-  else if(st===2){cover('Paused','Resume');syncSeek()}
+  if(st===1){if(lastSt!==1){shield();noCC()}$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400);if($('ctl').classList.contains('on'))showCtl()}
+  else if(st===2){syncSeek();showCtl(true);shield(864e5)}   /* YouTube shows the title while paused: keep the strip up (if the hider is on) */
   else if(st===0)finish();
   else if(st===3){shield(60000);if(!$('cover').hidden)cover('Loading…')}
   lastSt=st;
@@ -403,8 +408,18 @@ function tick(){
   if(S.hideEnd&&d>40&&d-t<15)finish();
 }
 function finish(){markSeen(true);closePlayer()}
-function closePlayer(){exitFull();clearInterval(ticker);clearTimeout(shieldT);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
+function closePlayer(){exitFull();hideCtl();clearInterval(ticker);clearTimeout(shieldT);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
 const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
+/* captions off: YouTube can switch automatic captions on by itself (especially when muted), and they can spell out the commentary */
+function noCC(){try{P?.unloadModule?.('captions');P?.unloadModule?.('cc')}catch(err){}}
+let ctlT=null;
+function showCtl(stay){$('ctl').classList.add('on');clearTimeout(ctlT);if(!stay&&P?.getPlayerState?.()===1)ctlT=setTimeout(hideCtl,3000)}
+function hideCtl(){clearTimeout(ctlT);$('ctl').classList.remove('on')}
+$('big').addEventListener('click',e=>{e.stopPropagation();toggle()});
+/* using any control keeps the overlay up a little longer */
+$('ctl').addEventListener('pointerdown',()=>{if($('ctl').classList.contains('on'))showCtl(P?.getPlayerState?.()!==1)});
+for(const ev of ['input','pointerdown','touchstart'])$('cSeek').addEventListener(ev,()=>{if($('ctl').classList.contains('on'))showCtl(true)});   /* stay while dragging */
+$('cSeek').addEventListener('change',()=>showCtl(P?.getPlayerState?.()!==1));
 function seekBy(sec){
   if(!P?.getCurrentTime)return false;const d=P.getDuration(),max=S.hideEnd&&d>40?d-16:d-1;
   shield();P.seekTo(Math.max(0,Math.min(P.getCurrentTime()+sec,max)),true);syncSeek();return true;
@@ -440,7 +455,7 @@ $('tap').addEventListener('click',e=>{
   if(now<burstUntil&&side===lastSide){burstUntil=now+650;lastTap=now;nudge(side);return}
   if(single&&now-lastTap<300&&side===lastSide){clearTimeout(single);single=null;burst=0;burstUntil=now+650;lastTap=now;nudge(side);return}
   clearTimeout(single);lastTap=now;lastSide=side;burstUntil=0;
-  single=setTimeout(()=>{single=null;toggle()},300);
+  single=setTimeout(()=>{single=null;($('ctl').classList.contains('on')&&P?.getPlayerState?.()===1)?hideCtl():showCtl()},300);
 });
 $('pp').addEventListener('click',toggle);
 $('cBtn').addEventListener('click',e=>{e.stopPropagation();try{P.playVideo()}catch(err){}});
