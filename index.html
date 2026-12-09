@@ -145,7 +145,11 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .hint{text-align:center;color:var(--dim);font-size:13px;margin:0;padding:0 12px}
 .ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 /* Full-screen mode: only the video. In portrait (phone rotation lock on) the whole stage is turned 90° so you hold the phone sideways. */
-.player.full .ptop,.player.full .bar,.player.full .hint{display:none}
+.player.full .ptop,.player.full .bar,.player.full .hint,.player.full .seekrow{display:none}
+.seekrow{padding:10px 16px 0}
+.seek{display:block;width:100%;height:44px;margin:0;accent-color:var(--hi);background:transparent;cursor:pointer;touch-action:none}
+.cseek{display:none;margin:16px auto 0;width:min(420px,60vmax)}
+.player.full .cseek{display:block}
 .player.full .stage{position:fixed;left:0;top:0;width:100vw;height:100dvh}
 .player.full .box{width:min(100vw,calc(100dvh*16/9))}
 @media (orientation:portrait){
@@ -164,8 +168,9 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <div id="yt"></div>
     <div class="shield" id="shield" hidden></div>
     <div class="tap" id="tap"><span class="rip l" id="ripL"></span><span class="rip r" id="ripR"></span></div>
-    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button><div class="fsrow"><button id="cSnd">Sound off</button><button id="cExit">Exit full screen</button></div></div></div>
+    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button><div class="fsrow"><button id="cSnd">Sound off</button><button id="cExit">Exit full screen</button></div><div class="cseek"><input type="range" class="seek" id="cSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div></div></div>
   </div></div>
+  <div class="seekrow"><input type="range" class="seek" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div>
   <div class="bar">
     <button id="back" aria-label="Back 10 seconds">−10</button>
     <button id="pp" class="main" aria-label="Play or pause">❚❚</button>
@@ -369,6 +374,7 @@ function openPlayer(x){
   if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
   $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
   $('shield').hidden=!S.topMask;
+  dragging=false;$('seek').value=$('cSeek').value=0;
   if(touch.matches&&landscape.matches)enterFull(false);
   if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
   cover('Loading…');
@@ -384,13 +390,13 @@ function onState(e){
   const st=e.data;$('pp').textContent=st===1?'❚❚':'▶';
   if(!$('player').classList.contains('on'))return;
   if(st===1){if(lastSt!==1)shield();$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400)}
-  else if(st===2)cover('Paused','Resume');
+  else if(st===2){cover('Paused','Resume');syncSeek()}
   else if(st===0)finish();
   else if(st===3){shield(60000);if(!$('cover').hidden)cover('Loading…')}
   lastSt=st;
 }
 function tick(){
-  if(!P?.getCurrentTime)return;const t=P.getCurrentTime(),d=P.getDuration();$('clock').textContent=fmt(t);
+  if(!P?.getCurrentTime)return;const t=P.getCurrentTime(),d=P.getDuration();if(!dragging)$('clock').textContent=fmt(t);syncSeek();
   if(d>0&&t/d>=0.6&&!seen.has(cur.id))markSeen(true);      /* watched most of it: count it as watched */
   if(S.hideEnd&&d>40&&d-t<15)finish();
 }
@@ -399,7 +405,23 @@ function closePlayer(){exitFull();clearInterval(ticker);clearTimeout(shieldT);tr
 const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
 function seekBy(sec){
   if(!P?.getCurrentTime)return false;const d=P.getDuration(),max=S.hideEnd&&d>40?d-16:d-1;
-  shield();P.seekTo(Math.max(0,Math.min(P.getCurrentTime()+sec,max)),true);return true;
+  shield();P.seekTo(Math.max(0,Math.min(P.getCurrentTime()+sec,max)),true);syncSeek();return true;
+}
+/* ---------- seek bar: its end is where the end blackout starts, so it can't jump you into the last 15 s ---------- */
+let dragging=false,dragT=null;
+const seekMax=()=>{const d=P?.getDuration?.()||0;return S.hideEnd&&d>40?d-16:d};
+function syncSeek(){
+  if(dragging||!P?.getCurrentTime)return;const m=seekMax();
+  $('seek').value=$('cSeek').value=m>0?Math.round(Math.min(1,P.getCurrentTime()/m)*1000):0;
+}
+for(const id of ['seek','cSeek']){
+  const el=$(id),other=$(id==='seek'?'cSeek':'seek');
+  el.addEventListener('input',()=>{dragging=true;clearTimeout(dragT);other.value=el.value;const m=seekMax();if(m>0)$('clock').textContent=fmt(el.value/1000*m)});
+  el.addEventListener('change',()=>{const m=seekMax();if(P?.seekTo&&m>0){shield();P.seekTo(el.value/1000*m,true)}dragging=false});
+  /* a finger lifted without a change event must not freeze the bar */
+  for(const ev of ['pointerup','touchend'])el.addEventListener(ev,()=>{clearTimeout(dragT);dragT=setTimeout(()=>{dragging=false},400)});
+  /* on the paused screen, touching the bar must not count as "tap to resume" */
+  for(const ev of ['click','pointerdown'])el.addEventListener(ev,e=>e.stopPropagation());
 }
 /* tap = pause/resume; double-tap left/right = back/forward 5 s; keep tapping to add 5 s each time */
 let lastTap=0,lastSide=0,single=null,burstUntil=0,burst=0,ripT=null;
