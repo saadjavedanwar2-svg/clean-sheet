@@ -144,6 +144,17 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .bar #wt[aria-pressed=true]{background:var(--pitch);color:#fff}
 .hint{text-align:center;color:var(--dim);font-size:13px;margin:0;padding:0 12px}
 .ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+/* Full-screen mode: only the video. In portrait (phone rotation lock on) the whole stage is turned 90° so you hold the phone sideways. */
+.player.full .ptop,.player.full .bar,.player.full .hint{display:none}
+.player.full .stage{position:fixed;left:0;top:0;width:100vw;height:100dvh}
+.player.full .box{width:min(100vw,calc(100dvh*16/9))}
+@media (orientation:portrait){
+  .player.full .stage{width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
+  .player.full .box{width:min(100dvh,calc(100vw*16/9))}
+}
+.fsrow{display:none;gap:10px;justify-content:center;margin-top:12px}
+.player.full .fsrow{display:flex}
+.fsrow button{min-height:44px;padding:0 16px;border-radius:12px;background:#1a2029;color:#fff;font-weight:600}
 .ptop b{flex:1;font:800 20px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #clock{color:var(--dim);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
 </style>
@@ -153,17 +164,18 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <div id="yt"></div>
     <div class="shield" id="shield" hidden></div>
     <div class="tap" id="tap"><span class="rip l" id="ripL"></span><span class="rip r" id="ripR"></span></div>
-    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button></div></div>
+    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button><div class="fsrow"><button id="cSnd">Sound off</button><button id="cExit">Exit full screen</button></div></div></div>
   </div></div>
   <div class="bar">
     <button id="back" aria-label="Back 10 seconds">−10</button>
     <button id="pp" class="main" aria-label="Play or pause">❚❚</button>
     <button id="fwd" aria-label="Forward 10 seconds">+10</button>
     <button id="snd" aria-label="Sound">Sound off</button>
+    <button id="fs" aria-label="Full screen">Full screen</button>
     <button id="wt" aria-pressed="false">Mark watched</button>
     <span id="clock" hidden>0:00</span>
   </div>
-  <p class="hint">Tap to pause · double-tap left or right to skip 5 s</p>
+  <p class="hint">Tap to pause · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
 </div>
 
 <script>
@@ -357,13 +369,14 @@ function openPlayer(x){
   if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
   $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
   $('shield').hidden=!S.topMask;
+  if(touch.matches&&landscape.matches)enterFull(false);
   if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
   cover('Loading…');
   if(!window.YT||!YT.Player){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>mk(x.id);return}
-  if(P&&ready){muted=true;P.mute();$('snd').textContent='Sound off';P.loadVideoById(x.id)}else mk(x.id);
+  if(P&&ready){muted=true;P.mute();sndLabel();P.loadVideoById(x.id)}else mk(x.id);
 }
 function mk(id){
-  ready=false;muted=true;$('snd').textContent='Sound off';
+  ready=false;muted=true;sndLabel();
   P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
     events:{onReady:e=>{ready=true;e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1&&$('player').classList.contains('on'))cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
 }
@@ -382,7 +395,7 @@ function tick(){
   if(S.hideEnd&&d>40&&d-t<15)finish();
 }
 function finish(){markSeen(true);closePlayer()}
-function closePlayer(){clearInterval(ticker);clearTimeout(shieldT);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
+function closePlayer(){exitFull();clearInterval(ticker);clearTimeout(shieldT);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
 const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
 function seekBy(sec){
   if(!P?.getCurrentTime)return false;const d=P.getDuration(),max=S.hideEnd&&d>40?d-16:d-1;
@@ -397,7 +410,9 @@ function nudge(side){
   clearTimeout(ripT);ripT=setTimeout(()=>{el.classList.remove('on');burst=0},650);
 }
 $('tap').addEventListener('click',e=>{
-  const r=e.currentTarget.getBoundingClientRect(),side=e.clientX-r.left<r.width/2?-1:1,now=Date.now();
+  const r=e.currentTarget.getBoundingClientRect(),now=Date.now();
+  /* when the stage is turned 90°, the video's left edge is at the top of the screen */
+  const side=rotated()?(e.clientY-r.top<r.height/2?-1:1):(e.clientX-r.left<r.width/2?-1:1);
   if(now<burstUntil&&side===lastSide){burstUntil=now+650;lastTap=now;nudge(side);return}
   if(single&&now-lastTap<300&&side===lastSide){clearTimeout(single);single=null;burst=0;burstUntil=now+650;lastTap=now;nudge(side);return}
   clearTimeout(single);lastTap=now;lastSide=side;burstUntil=0;
@@ -408,7 +423,37 @@ $('cBtn').addEventListener('click',e=>{e.stopPropagation();try{P.playVideo()}cat
 $('cover').addEventListener('click',()=>{if(!$('cBtn').hidden)try{P.playVideo()}catch(err){}});
 $('back').addEventListener('click',()=>seekBy(-10));
 $('fwd').addEventListener('click',()=>seekBy(10));
-$('snd').addEventListener('click',()=>{if(!P)return;muted?P.unMute():P.mute();muted=!muted;$('snd').textContent=muted?'Sound off':'Sound on'});
+const sndLabel=()=>{$('snd').textContent=$('cSnd').textContent=muted?'Sound off':'Sound on'};
+const sndToggle=e=>{e&&e.stopPropagation();if(!P)return;muted?P.unMute():P.mute();muted=!muted;sndLabel()};
+$('snd').addEventListener('click',sndToggle);$('cSnd').addEventListener('click',sndToggle);
+
+/* ---------- full screen ---------- */
+const PL=$('player'),landscape=matchMedia('(orientation: landscape)'),touch=matchMedia('(pointer: coarse)');
+let fullAuto=false,nativeFS=false;
+const rotated=()=>PL.classList.contains('full')&&!landscape.matches;
+async function enterFull(manual){
+  fullAuto=!manual;PL.classList.add('full');shield();
+  if(!manual)return;   /* real full screen and orientation lock need a tap; they work on Android, not on iPhone */
+  try{if(PL.requestFullscreen&&!document.fullscreenElement){await PL.requestFullscreen({navigationUI:'hide'});nativeFS=true}}catch(err){}
+  try{await screen.orientation?.lock?.('landscape')}catch(err){}
+}
+function exitFull(){
+  if(!PL.classList.contains('full'))return;
+  PL.classList.remove('full');fullAuto=false;shield();
+  try{screen.orientation?.unlock?.()}catch(err){}
+  if(nativeFS&&document.fullscreenElement){nativeFS=false;document.exitFullscreen().catch(()=>{})}
+  nativeFS=false;
+}
+$('fs').addEventListener('click',()=>enterFull(true));
+$('cExit').addEventListener('click',e=>{e.stopPropagation();exitFull()});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&nativeFS){nativeFS=false;exitFull()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PL.classList.contains('full'))exitFull()});
+/* turning the phone sideways while a video is open goes full screen; turning it back returns */
+landscape.addEventListener('change',()=>{
+  if(!PL.classList.contains('on')||!touch.matches)return;
+  if(landscape.matches&&!PL.classList.contains('full'))enterFull(false);
+  else if(!landscape.matches&&fullAuto)exitFull();
+});
 $('wt').addEventListener('click',()=>markSeen(!(cur&&seen.has(cur.id))));
 $('closeP').addEventListener('click',closePlayer);
 
