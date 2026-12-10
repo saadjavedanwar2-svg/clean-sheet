@@ -14,9 +14,9 @@
 /* VOICE: matchday scoreboard at night, calm, nothing given away
    IDEA: a stadium scoreboard with the score panel blanked out
    PICTURE: the fixture list itself; big condensed team names, a blank score slot
-   COLOUR+TYPE: night pitch #0b0f14, chalk white, floodlight yellow; Barlow Condensed + Barlow
+   COLOUR+TYPE: night sky #060912 with colour glows, frosted glass, competition colours on cards; Barlow Condensed + Barlow
    LAYOUT: one column feed, sticky tabs, full-screen player sheet */
-:root{color-scheme:dark;--bg:#0b0f14;--card:#141a22;--line:#232c38;--ink:#eef2f6;--dim:#8b97a6;--hi:#ffd23f;--pitch:#1f7a4d}
+:root{color-scheme:dark;--bg:#060912;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--ink:#eef2f6;--dim:#8b97a6;--hi:#ffd23f;--pitch:#1f7a4d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,select{font:inherit;color:inherit}
@@ -26,17 +26,22 @@ button{cursor:pointer;border:0;background:none}
 </style>
 </head>
 <body>
+<div class="bgfx" aria-hidden="true"></div>
 
 <style>
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(60vmax 50vmax at 8% 0%,rgba(150,30,170,.42),transparent 62%),
+  radial-gradient(55vmax 50vmax at 100% 28%,rgba(30,80,220,.38),transparent 62%),
+  radial-gradient(50vmax 45vmax at 20% 100%,rgba(0,170,130,.24),transparent 62%),var(--bg)}
+header{position:sticky;top:0;z-index:5;background:rgba(8,11,22,.5);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.08)}
 .top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}
 .logo{font:800 28px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;flex:1}
 .logo span{display:inline-block;background:var(--hi);color:var(--bg);padding:0 6px;border-radius:4px;margin-left:4px}
-.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--card)}
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 .icon svg{width:22px;height:22px}
 .tabs{display:flex;gap:8px;padding:4px 16px 12px;overflow-x:auto}
-.tab{flex:none;min-height:40px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--dim);font-weight:600}
-.tab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tab{flex:none;min-height:40px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:#c3ccd8;font-weight:600}
+.tab[aria-pressed=true]{background:rgba(255,255,255,.92);color:#0a0d16;border-color:transparent}
 </style>
 <header>
   <div class="top">
@@ -52,9 +57,27 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .note{font-size:14px;color:var(--dim);padding:10px 14px;border:1px dashed var(--line);border-radius:12px;margin:8px 0 4px}
 .note b{color:var(--hi)}
 .day{font:600 13px/1 Barlow,sans-serif;color:var(--dim);margin:22px 2px 10px}
-.fx{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px;position:relative;overflow:hidden}
-.fx::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--pitch))}
+.fx{--t1:#08311f;--t2:#1f7a4d;--ac:#6ee7a8;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;text-align:left;position:relative;overflow:hidden;
+  background:linear-gradient(135deg,rgba(31,122,77,.4),rgba(8,49,31,.55));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--t2) 44%,transparent),color-mix(in srgb,var(--t1) 62%,transparent));
+  border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:14px 16px;margin-bottom:12px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 34px -16px color-mix(in srgb,var(--t2) 75%,transparent)}
+.fx::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.17),rgba(255,255,255,0) 40%)}
+.fx>*{position:relative}
 .fx.seen{opacity:.55}
+/* competition colours (colours only, no logos) */
+.th-pl{--t1:#38003c;--t2:#b5179e;--ac:#00ff85}
+.th-ucl{--t1:#05103a;--t2:#1d4ed8;--ac:#a9d8ff}
+.th-uel{--t1:#2a1200;--t2:#ff6900;--ac:#ffb066}
+.th-uecl{--t1:#002a12;--t2:#00be14;--ac:#8dff98}
+.th-laliga{--t1:#2b0707;--t2:#ff4b44;--ac:#ffb0ab}
+.th-seriea{--t1:#04193d;--t2:#0b8fd6;--ac:#8fd8ff}
+.th-bund{--t1:#2a0004;--t2:#d20515;--ac:#ff9aa0}
+.th-l1{--t1:#091c3e;--t2:#2445a8;--ac:#dae025}
+.th-cup{--t1:#1a0710;--t2:#c8102e;--ac:#ffd23f}
+.th-wc{--t1:#2b0a2e;--t2:#8a1538;--ac:#f2c14e}
+.th-cricket{--t1:#052b1f;--t2:#0e8a5f;--ac:#f5c542}
+.th-t20{--t1:#0b1f5c;--t2:#f26522;--ac:#ffc04d}
 .match{display:grid;gap:8px}
 .side{display:grid;grid-template-columns:36px minmax(0,1fr) 40px;gap:12px;align-items:center}
 .nm{font:800 clamp(21px,5.6vw,26px)/1.05 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em}
@@ -63,10 +86,11 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .lg img{width:32px;height:32px;object-fit:contain}
 .lg.mono{background:var(--mc,#2a3442);font:800 13px/1 'Barlow Condensed',sans-serif;color:#fff;letter-spacing:.02em}
 .lg.flag img{width:36px;height:36px;object-fit:cover;border-radius:50%}
-.sc{height:34px;border-radius:6px;background:#05080b;border:1px solid var(--line);display:grid;place-items:center;font:800 16px/1 'Barlow Condensed',sans-serif;color:#3a4656}
-.fx.seen .sc{color:var(--pitch)}
-.meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px}
+.sc{height:34px;border-radius:8px;background:rgba(0,0,0,.34);border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 2px 6px rgba(0,0,0,.35);display:grid;place-items:center;font:800 16px/1 'Barlow Condensed',sans-serif;color:rgba(255,255,255,.35)}
+.fx.seen .sc{color:var(--ac)}
+.meta{font-size:13px;color:rgba(238,242,246,.72);display:flex;flex-wrap:wrap;gap:4px 10px}
 .meta .tag{color:var(--ink);font-weight:600}
+.meta .comp{color:#fff;padding:0 8px;border-radius:999px;background:color-mix(in srgb,var(--ac) 24%,transparent);border:1px solid color-mix(in srgb,var(--ac) 50%,transparent)}
 .wch{background:var(--pitch);color:#fff;font-weight:600;padding:0 8px;border-radius:999px}
 .reveal{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--dim);min-height:32px;padding:0;text-decoration:underline dotted}
 .empty{text-align:center;color:var(--dim);padding:48px 12px}
@@ -78,11 +102,11 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 </main>
 
 <style>
-.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
-.panel{background:var(--bg);width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;border:1px solid var(--line);padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
+.panel{background:rgba(14,18,32,.72);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;border:1px solid var(--line);padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
 .panel h2{font:800 30px/1.05 'Barlow Condensed',sans-serif;margin:0 0 4px}
-.panel h3{font:600 15px/1.2 Barlow;margin:22px 0 8px;color:var(--dim)}
+.panel h3{font:600 15px/1.2 Barlow,system-ui,sans-serif;margin:22px 0 8px;color:var(--dim)}
 .panel p{font-size:14px;color:var(--dim);margin:4px 0 10px}
 .panel a{color:var(--hi)}
 .field{width:100%;min-height:48px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
@@ -141,7 +165,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .cover b{display:block;font:800 26px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px}
 .cover span{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}
 .bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
-.bar button{min-width:52px;height:52px;border-radius:14px;background:#1a2029;font-weight:600;padding:0 12px}
+.bar button{min-width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.1);font-weight:600;padding:0 12px}
 .bar .main{background:var(--hi);color:#000;min-width:72px}
 .bar #wt[aria-pressed=true]{background:var(--pitch);color:#fff}
 #sh[aria-pressed=false],#cSh[aria-pressed=false]{background:#5a2328;color:#fff}
@@ -215,7 +239,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const SPOIL=/\b(beat|beats|beaten|thrash\w*|stun\w*|wins?|won|winner|victory|defeat\w*|draws?|drew|held|holds?|comeback|rout\w*|hammer\w*|edges?|edged|sinks?|sank|crush\w*|hat-?trick|brace|late|dramatic|thrill\w*|upset|shock\w*|clinch\w*|seal\w*|knocks?|through|eliminat\w*|surviv\w*|collaps\w*|centur\w*|ton|hundred|fifer|five-?for|wickets?|runs?|chas\w*|record|scores?|scored|unbeaten|double|treble|stoppage|penalt\w*|pens|own goal|stunner|screamer|cruis\w*|romp\w*|demolish\w*|destroy\w*|dominat\w*|rescue\w*|snatch\w*|secure\w*|reach\w*|into|out|level|lead|leads)\b/i;
 const NOISE=/\b(extended|official|full|match|recap|all goals?|goals?|hd|4k|highlights?|live|reaction)\b/gi;
 const STOP=/\s(?:\d+(?:st|nd|rd|th)\b|test\b|odi\b|t20i?\b|day\b|highlights?\b|extended\b|match\b|innings\b|series\b|final\b|semi|quarter|round\b|leg\b|game\b|at\b|in\b|[-–—(\[,!?])|[(\[,!?]/i;
-const COMP=[['Premier League',/premier league|\bepl\b/i],['Champions League',/champions league|\bucl\b/i],['Europa League',/europa league/i],['LaLiga',/la ?liga/i],['Serie A',/serie a\b/i],['Bundesliga',/bundesliga/i],['FA Cup',/fa cup/i],['League Cup',/carabao|league cup/i],['World Cup',/world cup/i],['IPL',/\bipl\b/i],['BBL',/\bbbl\b|big bash/i],['The Hundred',/the hundred/i]];
+const COMP=[['Premier League',/premier league|\bepl\b/i],['Champions League',/champions league|\bucl\b/i],['Conference League',/conference league|\buecl\b/i],['Europa League',/europa league|\buel\b/i],['Ligue 1',/ligue 1\b/i],['LaLiga',/la ?liga/i],['Serie A',/serie a\b/i],['Bundesliga',/bundesliga/i],['FA Cup',/fa cup/i],['League Cup',/carabao|league cup/i],['World Cup',/world cup/i],['IPL',/\bipl\b/i],['BBL',/\bbbl\b|big bash/i],['The Hundred',/the hundred/i]];
 const SEP=/\s[|•·]\s|\s[–—]\s|:\s|\|/;
 function team(s,left){
   if(!left){const i=s.search(/[(\[]/);if(i>=0)s=s.slice(0,i)}
@@ -267,7 +291,7 @@ async function load(){
   $('feed').innerHTML='<p class="empty">Checking the fixtures…</p>';
   const res=await Promise.all(S.chans.map(async c=>{
     try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50});
-      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s,need:c.need||0,dur:-1}));
+      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s,comp:CH_COMP[c.h.toLowerCase()]||'',need:c.need||0,dur:-1}));
       try{const d=await api('videos',{part:'contentDetails',id:vids.map(v=>v.id).join(','),maxResults:50});const m={};for(const v of d.items)m[v.id]=secs(v.contentDetails.duration);for(const v of vids)v.dur=m[v.id]??-1}catch(e){}
       return vids;
     }catch(e){errors.push(c.h+': '+e.message);return[]}
@@ -321,7 +345,10 @@ function badge(name,sport){const l=logoFor(name,sport);if(!l)return mono(name);c
 document.addEventListener('error',e=>{const im=e.target;if(im.tagName==='IMG'&&im.parentElement?.classList.contains('lg')){const sp=im.parentElement;sp.outerHTML=mono(sp.dataset.n||'?')}},true);
 
 /* ---------- feed ---------- */
-const COL={Soccer:'#1f7a4d',Cricket:'#c9a227'};
+/* card colours: competition named in the title first, else the channel's competition, else the sport */
+const THEME={'Premier League':'pl','Champions League':'ucl','Europa League':'uel','Conference League':'uecl','LaLiga':'laliga','Serie A':'seriea','Bundesliga':'bund','Ligue 1':'l1','FA Cup':'cup','League Cup':'cup','World Cup':'wc','IPL':'t20','BBL':'t20','The Hundred':'t20'};
+const CH_COMP={'@fubotvofficial':'Premier League','@daznfootball':'Champions League','@premierleague':'Premier League','@championsleague':'Champions League','@laliga':'LaLiga','@seriea':'Serie A','@bundesliga':'Bundesliga'};
+const themeOf=x=>'th-'+(THEME[x.tags.find(t=>THEME[t])]||THEME[x.comp]||(x.sport==='Cricket'?'cricket':'soccer'));
 function dayLabel(iso){const d=new Date(iso),n=new Date();const k=x=>x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate();const y=new Date(n);y.setDate(n.getDate()-1);
   return k(d)===k(n)?'Today':k(d)===k(y)?'Yesterday':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}
 function render(){
@@ -336,9 +363,9 @@ function render(){
     const rv=revealed.has(x.id);
     const sn=seen.has(x.id),bx=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
     const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
-    h+=`<button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
+    h+=`<button class="fx ${themeOf(x)}${sn?' seen':''}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
       <span class="match">${rows}</span>
-      <span class="meta">${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
+      <span class="meta">${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag${THEME[t]?' comp':''}">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
       ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
     </button>`;
   }
