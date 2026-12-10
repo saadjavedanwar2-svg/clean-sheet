@@ -70,12 +70,24 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .wch{background:var(--pitch);color:#fff;font-weight:600;padding:0 8px;border-radius:999px}
 .reveal{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--dim);min-height:32px;padding:0;text-decoration:underline dotted}
 .empty{text-align:center;color:var(--dim);padding:48px 12px}
+/* each card sits in a wrapper so the hide button can sit beside (not inside) the card's own button */
+.card{position:relative;margin-bottom:10px}
+.card .fx{margin-bottom:0}
+.card .meta{padding-right:48px}
+.hide{position:absolute;right:8px;bottom:6px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--dim);font-size:18px;line-height:1}
+.hide:hover,.hide:focus-visible{color:var(--ink);background:rgba(255,255,255,.08)}
+.hidnote{text-align:center;color:var(--dim);font-size:14px;margin:18px 0 0}
+.hidnote button{color:var(--hi);text-decoration:underline;min-height:44px;padding:0 6px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:14px;background:#1d2530;border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:15px;white-space:nowrap}
+.toast[hidden]{display:none}
+.toast button{min-height:40px;padding:0 12px;border-radius:10px;color:var(--hi);font-weight:600}
 .err{color:#ff8a8a;font-size:14px;margin:6px 2px}
 </style>
 <main>
   <div id="banner"></div>
   <div id="feed"><p class="empty">Loading…</p></div>
 </main>
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg">Match hidden</span><button id="undo">Undo</button></div>
 
 <style>
 .sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
@@ -212,7 +224,8 @@ if(!LS.get('mig7',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.t
 if(!LS.get('mig6',false)){LS.set('noShield',true);LS.set('mig6',true)}   /* one-time: YouTube's title is now clipped off, so the black strip starts off */
 const PRESETS=[['@fuboTVOfficial','Soccer',2],['@DAZNFootball','Soccer',1],['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@SerieA','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
 let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),topMask:LS.get('topMask',false),noShield:LS.get('noShield',true)};
-let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[]));
+let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[])),hidden=new Set(LS.get('hidden',[]));
+const saveHidden=()=>LS.set('hidden',[...hidden].slice(-1000));
 let tab=LS.get('tab','All'),items=[],errors=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -338,24 +351,32 @@ function render(){
   const sports=['All',...new Set(S.chans.map(c=>c.s))];if(!sports.includes(tab))tab='All';
   $('tabs').innerHTML=sports.map(s=>`<button class="tab" data-t="${esc(s)}" aria-pressed="${s===tab}">${esc(s)}</button>`).join('');
   $('banner').innerHTML=(!S.key?`<p class="note"><b>Demo mode.</b> These are sample titles to show how they get cleaned. Add your free YouTube API key in settings to load real highlights.</p>`:'')+errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
-  const list=items.filter(x=>(tab==='All'||x.sport===tab)&&(!S.onlyMatches||isHL(x)));
-  if(!list.length){$('feed').innerHTML=`<p class="empty">${S.chans.length?'Nothing new here yet.':'Add a channel in settings to start.'}</p>`;return}
+  const shown=items.filter(x=>(tab==='All'||x.sport===tab)&&(!S.onlyMatches||isHL(x)));
+  const list=shown.filter(x=>!hidden.has(x.id)),nHid=shown.length-list.length;
+  const foot=nHid?`<p class="hidnote">${nHid} hidden ${nHid===1?'match':'matches'} · <button id="unhideAll">Show again</button></p>`:'';
+  if(!list.length){$('feed').innerHTML=`<p class="empty">${S.chans.length?'Nothing new here yet.':'Add a channel in settings to start.'}</p>`+foot;return}
   let last='',h='';
   for(const x of list){
     const dl=dayLabel(x.at);if(dl!==last){h+=`<div class="day">${esc(dl)}</div>`;last=dl}
     const rv=revealed.has(x.id);
     const sn=seen.has(x.id),bx=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
     const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
-    h+=`<button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
+    h+=`<div class="card"><button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
       <span class="match">${rows}</span>
       <span class="meta">${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
       ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
-    </button>`;
+    </button><button class="hide" data-hide="${esc(x.id)}" aria-label="Hide ${x.a?esc(x.a+' versus '+x.b):'this match'}" title="Hide this match">✕</button></div>`;
   }
-  $('feed').innerHTML=h;
+  $('feed').innerHTML=h+foot;
 }
 let rvArm=null;
+let toastT=null,lastHidden=null;
+function toast(msg){$('toastMsg').textContent=msg;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastHidden=null},6000)}
+$('undo').addEventListener('click',()=>{if(lastHidden){hidden.delete(lastHidden);saveHidden();lastHidden=null;render()}$('toast').hidden=true;clearTimeout(toastT)});
 $('feed').addEventListener('click',e=>{
+  const hb=e.target.closest('[data-hide]');
+  if(hb){hidden.add(hb.dataset.hide);saveHidden();lastHidden=hb.dataset.hide;render();toast('Match hidden');return}
+  if(e.target.closest('#unhideAll')){const ids=items.filter(x=>tab==='All'||x.sport===tab).map(x=>x.id);for(const id of ids)hidden.delete(id);saveHidden();render();return}
   const r=e.target.closest('[data-rv]');
   if(r){e.stopPropagation();const id=r.dataset.rv;if(rvArm===id){revealed.add(id);LS.set('revealed',[...revealed]);render()}else{rvArm=id;r.textContent='Tap again to reveal the full title (may spoil it).'}return}
   const b=e.target.closest('.fx');if(b)openPlayer(items.find(x=>x.id===b.dataset.id));
