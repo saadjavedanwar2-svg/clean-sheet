@@ -126,8 +126,10 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 <style>
 .player{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column}
 .player.on{display:flex}
-.stage{position:relative;flex:1;display:grid;place-items:center}
+.stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
 .box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9}
+/* size the video to the space actually left after the title row and controls, so they never fall off the bottom (desktop windows) */
+@supports (width:1cqw){.box{width:min(100cqw,calc(100cqh*16/9))}}
 .box iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
 .shield{position:absolute;left:0;right:0;top:0;height:max(30%,68px);z-index:2;background:linear-gradient(#000 82%,transparent)}
 .shield[hidden]{display:none}
@@ -187,7 +189,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <button id="wt" aria-pressed="false">Mark watched</button>
     <span id="clock" hidden>0:00</span>
   </div>
-  <p class="hint">Tap for controls · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
+  <p class="hint" id="hint">Tap for controls · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
 </div>
 
 <script>
@@ -487,6 +489,14 @@ $('fs').addEventListener('click',()=>enterFull(true));
 $('cExit').addEventListener('click',e=>{e.stopPropagation();exitFull()});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&nativeFS){nativeFS=false;exitFull()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PL.classList.contains('full'))exitFull()});
+/* desktop keyboard: Space pause/play, ← → skip 5 s, F full screen (ignored while typing, e.g. in settings) */
+document.addEventListener('keydown',e=>{
+  if(!PL.classList.contains('on')||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range')return;
+  if(e.key===' '||e.key==='k'){e.preventDefault();toggle()}
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(e.target.type==='range')return;e.preventDefault();seekBy(e.key==='ArrowLeft'?-5:5)}
+  else if(e.key==='f'||e.key==='F'){e.preventDefault();PL.classList.contains('full')?exitFull():enterFull(true)}
+});
+if(!touch.matches)$('hint').textContent='Click for controls · Space to pause · ← → skip 5 s · F for full screen';
 /* turning the phone sideways while a video is open goes full screen; turning it back returns */
 landscape.addEventListener('change',()=>{
   if(!PL.classList.contains('on')||!touch.matches)return;
