@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0b0f14">
+<meta name="theme-color" content="#050608">
 <meta name="apple-mobile-web-app-title" content="Clean Sheet">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
@@ -78,7 +78,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .card{position:relative;margin-bottom:10px}
 .card .fx{margin-bottom:0}
 .card .meta{padding-right:48px}
-.hide{position:absolute;right:8px;bottom:6px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--dim);font-size:18px;line-height:1}
+.hide{position:absolute;right:8px;top:5px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--dim);font-size:18px;line-height:1}
 .hide:hover,.hide:focus-visible{color:var(--ink);background:rgba(255,255,255,.08)}
 .hidnote{text-align:center;color:var(--dim);font-size:14px;margin:18px 0 0}
 .hidnote button{color:var(--hi);text-decoration:underline;min-height:44px;padding:0 6px}
@@ -210,6 +210,47 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
   <p class="hint" id="hint">Tap for controls · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
 </div>
 
+<style>
+/* ===== Dark glass theme: one block, delete it to return to the plain look =====
+   near-black page with a faint cool light from above; frosted header, panels and controls;
+   smoke-glass cards with a thin bright edge; yellow kept as the single accent */
+:root{--bg:#050608;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09);--dim:rgba(235,240,245,.55)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(100vmax 55vmax at 50% -12%,rgba(150,170,205,.14),transparent 62%),radial-gradient(60vmax 50vmax at 105% 105%,rgba(110,120,150,.08),transparent 60%)}
+header{background:rgba(8,9,12,.55);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.06)}
+.icon{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);border-radius:14px}
+.tab{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:rgba(235,240,245,.72)}
+.tab[aria-pressed=true]{background:#f2f4f7;color:#07080a;border-color:transparent}
+.day{color:rgba(235,240,245,.45);letter-spacing:.02em}
+.fx{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.028));border:1px solid rgba(255,255,255,.085);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 32px -14px rgba(0,0,0,.85);transition:border-color .2s,transform .1s}
+.fx::before{content:none}
+.fx:hover{border-color:rgba(255,255,255,.16)}
+.fx:active{transform:scale(.995)}
+.sc{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.07);border-radius:9px;color:rgba(255,255,255,.28);box-shadow:inset 0 1px 4px rgba(0,0,0,.6)}
+.fx.seen .sc{color:#7ee2a8}
+.meta{color:rgba(235,240,245,.5);min-height:22px;align-items:center}
+.meta .tag{font-weight:500;color:rgba(255,255,255,.88);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);padding:0 8px;border-radius:999px}
+.wch{background:rgba(52,211,153,.14);color:#7ee2a8;border:1px solid rgba(52,211,153,.28);font-weight:500}
+.hide{width:34px;height:34px;border-radius:50%;font-size:14px;color:rgba(235,240,245,.45);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+.hide:hover,.hide:focus-visible{color:#fff;background:rgba(255,255,255,.1)}
+/* phones: press and hold a card to hide it, so no ✕ there */
+@media (pointer:coarse){.hide{display:none}.card .meta{padding-right:0}}
+.fx{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.fx.pressing{transform:scale(.97);opacity:.7;transition:transform .43s ease .12s,opacity .43s ease .12s}   /* starts after .12 s so quick taps don't flinch */
+.card.gone{opacity:0;transform:scale(.96);transition:opacity .18s,transform .18s}
+.lg.mono{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.hidnote button{color:rgba(235,240,245,.85)}
+.note{border-color:rgba(255,255,255,.12)}
+.sheet{background:rgba(0,0,0,.45)}
+.panel{background:rgba(16,18,24,.72);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.field{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
+.chan{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
+.presets button,.btn.ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
+.toast{background:rgba(22,25,32,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1)}
+.bar button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08)}
+.bar .main{border-color:transparent}
+.big{background:rgba(18,20,26,.42);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16)}
+.ctlbot button{background:rgba(18,20,26,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12)}
+</style>
 <script>
 {
 /* ---------- storage ---------- */
@@ -366,20 +407,38 @@ function render(){
     const sn=seen.has(x.id),bx=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
     const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
     h+=`<div class="card"><button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
-      <span class="match">${rows}</span>
       <span class="meta">${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
+      <span class="match">${rows}</span>
       ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
     </button><button class="hide" data-hide="${esc(x.id)}" aria-label="Hide ${x.a?esc(x.a+' versus '+x.b):'this match'}" title="Hide this match">✕</button></div>`;
   }
   $('feed').innerHTML=h+foot;
+  if(touch.matches&&!LS.get('tipHold',false)&&S.key){LS.set('tipHold',true);setTimeout(()=>toast('Tip: press and hold a match to hide it','OK'),600)}
 }
 let rvArm=null;
-let toastT=null,lastHidden=null;
-function toast(msg){$('toastMsg').textContent=msg;$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastHidden=null},6000)}
-$('undo').addEventListener('click',()=>{if(lastHidden){hidden.delete(lastHidden);saveHidden();lastHidden=null;render()}$('toast').hidden=true;clearTimeout(toastT)});
+let toastT=null,lastHidden=null,suppressClick=false;
+function hideMatch(id){
+  const card=document.querySelector(`.fx[data-id="${CSS.escape(id)}"]`)?.parentElement;
+  const done=()=>{hidden.add(id);saveHidden();lastHidden=id;render();toast('Match hidden')};
+  if(card){card.classList.add('gone');setTimeout(done,180)}else done();
+}
+/* press and hold a card (about half a second) to hide it; moving the finger (scrolling) cancels */
+let holdT=null,holdEl=null,holdX=0,holdY=0;
+const endHold=()=>{clearTimeout(holdT);holdT=null;holdEl?.classList.remove('pressing');holdEl=null};
+$('feed').addEventListener('pointerdown',e=>{
+  const fx=e.target.closest('.fx');if(!fx||e.button>0)return;
+  endHold();holdEl=fx;holdX=e.clientX;holdY=e.clientY;fx.classList.add('pressing');
+  holdT=setTimeout(()=>{const id=fx.dataset.id;endHold();suppressClick=true;setTimeout(()=>{suppressClick=false},700);navigator.vibrate?.(15);hideMatch(id)},550);
+});
+$('feed').addEventListener('pointermove',e=>{if(holdEl&&Math.hypot(e.clientX-holdX,e.clientY-holdY)>10)endHold()});
+for(const ev of ['pointerup','pointercancel','pointerleave'])$('feed').addEventListener(ev,endHold);
+$('feed').addEventListener('contextmenu',e=>{if(e.target.closest('.fx'))e.preventDefault()});   /* no long-press menu */
+function toast(msg,btn){$('toastMsg').textContent=msg;$('undo').textContent=btn||'Undo';$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastHidden=null},6000)}
+$('undo').addEventListener('click',()=>{if($('undo').textContent!=='Undo'){$('toast').hidden=true;clearTimeout(toastT);return}if(lastHidden){hidden.delete(lastHidden);saveHidden();lastHidden=null;render()}$('toast').hidden=true;clearTimeout(toastT)});
 $('feed').addEventListener('click',e=>{
   const hb=e.target.closest('[data-hide]');
-  if(hb){hidden.add(hb.dataset.hide);saveHidden();lastHidden=hb.dataset.hide;render();toast('Match hidden');return}
+  if(hb){hideMatch(hb.dataset.hide);return}
+  if(suppressClick){suppressClick=false;return}   /* the click that ends a press-and-hold must not open the video */
   if(e.target.closest('#unhideAll')){const ids=items.filter(x=>tab==='All'||x.sport===tab).map(x=>x.id);for(const id of ids)hidden.delete(id);saveHidden();render();return}
   const r=e.target.closest('[data-rv]');
   if(r){e.stopPropagation();const id=r.dataset.rv;if(rvArm===id){revealed.add(id);LS.set('revealed',[...revealed]);render()}else{rvArm=id;r.textContent='Tap again to reveal the full title (may spoil it).'}return}
