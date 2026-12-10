@@ -14,9 +14,9 @@
 /* VOICE: matchday scoreboard at night, calm, nothing given away
    IDEA: a stadium scoreboard with the score panel blanked out
    PICTURE: the fixture list itself; big condensed team names, a blank score slot
-   COLOUR+TYPE: night sky #060912 with colour glows, frosted glass, competition colours on cards; Barlow Condensed + Barlow
+   COLOUR+TYPE: neutral black page, frosted glass, competition artwork/colours on cards; Barlow Condensed + Barlow
    LAYOUT: one column feed, sticky tabs, full-screen player sheet */
-:root{color-scheme:dark;--bg:#060912;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--ink:#eef2f6;--dim:#8b97a6;--hi:#ffd23f;--pitch:#1f7a4d}
+:root{color-scheme:dark;--bg:#070707;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.12);--ink:#eef2f6;--dim:#8b97a6;--hi:#ffd23f;--pitch:#1f7a4d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,input,select{font:inherit;color:inherit}
@@ -29,10 +29,7 @@ button{cursor:pointer;border:0;background:none}
 <div class="bgfx" aria-hidden="true"></div>
 
 <style>
-.bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;background:
-  radial-gradient(60vmax 50vmax at 8% 0%,rgba(150,30,170,.42),transparent 62%),
-  radial-gradient(55vmax 50vmax at 100% 28%,rgba(30,80,220,.38),transparent 62%),
-  radial-gradient(50vmax 45vmax at 20% 100%,rgba(0,170,130,.24),transparent 62%),var(--bg)}
+.bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--bg)}   /* neutral black page */
 header{position:sticky;top:0;z-index:5;background:rgba(8,11,22,.5);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.08)}
 .top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}
 .logo{font:800 28px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;flex:1}
@@ -66,9 +63,14 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .fx>*{position:relative}
 .fx.seen{opacity:.55}
 /* competition colours (colours only, no logos) */
-.th-pl{--t1:#38003c;--t2:#b5179e;--ac:#00ff85}
+.th-pl{--t1:#38003c;--t2:#00ff85;--ac:#00ff85}
 .th-ucl{--t1:#05103a;--t2:#1d4ed8;--ac:#a9d8ff}
 .th-uel{--t1:#2a1200;--t2:#ff6900;--ac:#ffb066}
+/* competition artwork behind the card, darkened on the left so the team names stay readable */
+.th-pl{background:linear-gradient(90deg,rgba(12,0,16,.9),rgba(12,0,16,.78) 50%,rgba(12,0,16,.45)),url(assets/pl.webp) center/cover no-repeat}
+.th-uel{background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,.62) 50%,rgba(0,0,0,.22)),url(assets/uel.webp) center/cover no-repeat}
+.th-ucl{background:linear-gradient(90deg,rgba(2,6,30,.82),rgba(2,6,30,.5) 50%,rgba(2,6,30,.08)),url(assets/ucl.webp) right center/cover no-repeat}
+.nm{text-shadow:0 1px 10px rgba(0,0,0,.55)}
 .th-uecl{--t1:#002a12;--t2:#00be14;--ac:#8dff98}
 .th-laliga{--t1:#2b0707;--t2:#ff4b44;--ac:#ffb0ab}
 .th-seriea{--t1:#04193d;--t2:#0b8fd6;--ac:#8fd8ff}
