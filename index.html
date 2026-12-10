@@ -127,10 +127,12 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .player{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column}
 .player.on{display:flex}
 .stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
-.box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9}
+.box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9;overflow:hidden}
 /* size the video to the space actually left after the title row and controls, so they never fall off the bottom (desktop windows) */
 @supports (width:1cqw){.box{width:min(100cqw,calc(100cqh*16/9))}}
-.box iframe,#yt{position:absolute;inset:0;width:100%;height:100%;border:0}
+.box iframe,#yt{position:absolute;left:0;width:100%;border:0;--k:max(24%,72px);top:calc(-1*var(--k));height:calc(100% + 2*var(--k))}
+/* The YouTube player is made taller than the video. YouTube centres the video and draws its title, logo and
+   pause suggestions in the empty bands above and below, which sit outside the box and are clipped away. */
 .shield{position:absolute;left:0;right:0;top:0;height:max(30%,68px);z-index:2;background:linear-gradient(#000 82%,transparent)}
 .shield[hidden]{display:none}
 .tap{position:absolute;inset:0;z-index:3;touch-action:manipulation;-webkit-user-select:none;user-select:none}
@@ -204,8 +206,9 @@ if(!LS.get('mig4',false)){   /* one-time: switch to the built-in key and add the
   if(ch){for(const b of [...BUILTIN].reverse()){const e=ch.find(c=>c.h.toLowerCase()===b.h.toLowerCase());e?e.need=b.need:ch.unshift({...b})}LS.set('chans',ch)}
   LS.set('mig4',true);
 }
+if(!LS.get('mig6',false)){LS.set('noShield',true);LS.set('mig6',true)}   /* one-time: YouTube's title is now clipped off, so the black strip starts off */
 const PRESETS=[['@fuboTVOfficial','Soccer',2],['@DAZNFootball','Soccer',1],['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@SerieA','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
-let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),topMask:LS.get('topMask',false),noShield:LS.get('noShield',false)};
+let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@ICC',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),topMask:LS.get('topMask',false),noShield:LS.get('noShield',true)};
 let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[]));
 let tab=LS.get('tab','All'),items=[],errors=[];
 const $=id=>document.getElementById(id);
