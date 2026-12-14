@@ -224,6 +224,9 @@ header{background:rgba(8,9,12,.55);-webkit-backdrop-filter:blur(24px) saturate(1
 .icon{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);border-radius:14px}
 .tab{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:rgba(235,240,245,.72)}
 .tab[aria-pressed=true]{background:#f2f4f7;color:#07080a;border-color:transparent}
+.tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.nb{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--hi);color:#111;font-size:12px;font-weight:700;display:inline-grid;place-items:center}
+.newc{background:var(--hi);color:#111;font-weight:700;padding:0 8px;border-radius:999px}
 .day{color:rgba(235,240,245,.45);letter-spacing:.02em}
 .fx{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.028));border:1px solid rgba(255,255,255,.085);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 32px -14px rgba(0,0,0,.85);transition:border-color .2s,transform .1s}
 .fx::before{content:none}
@@ -338,18 +341,39 @@ async function uploadsFor(h){
 }
 async function load(){
   errors=[];
-  if(!S.key){items=DEMO.map(x=>({...x,...clean(x.title),demo:1}));render();return}
+  if(!S.key){items=DEMO.map(x=>({...x,...clean(x.title),demo:1,lg:x.sport==='Cricket'?'Cricket':'Football'}));render();return}
   $('feed').innerHTML='<p class="empty">Checking the fixtures…</p>';
   const res=await Promise.all(S.chans.map(async c=>{
     try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50});
-      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,sport:c.s,need:c.need||0,free:CH_RULE[c.h.toLowerCase()]?.free||0,dur:-1}));
+      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,h:c.h.toLowerCase(),sport:c.s,need:c.need||0,free:CH_RULE[c.h.toLowerCase()]?.free||0,dur:-1}));
+      const recent=vids.filter(v=>Date.now()-Date.parse(v.at)<=MAX_AGE);vids.length=0;vids.push(...recent);   /* nothing older than 7 days */
       if(vids.length)try{const d=await api('videos',{part:'contentDetails',id:vids.map(v=>v.id).join(','),maxResults:50});const m={};for(const v of d.items)m[v.id]=secs(v.contentDetails.duration);for(const v of vids)v.dur=m[v.id]??-1}catch(e){}
       return vids;
     }catch(e){errors.push(c.h+': '+e.message);return[]}
   }));
-  items=res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at));
+  items=decorate(res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at)));
   render();
 }
+/* ---------- leagues (tabs) and "New" ---------- */
+const MAX_AGE=7*864e5,NEW_FOR=864e5;
+const LEAGUES=['Premier League','Champions League','Europa League','Conference League','Serie A','LaLiga','Bundesliga','Ligue 1','FA Cup','League Cup','World Cup','Football','Cricket','BBL','IPL','The Hundred'];
+/* a channel's usual competition, for titles that don't name one */
+const CH_LEAGUE={'@fubotvofficial':'Premier League','@premierleague':'Premier League','@daznfootball':'Champions League','@championsleague':'Champions League','@seriea':'Serie A','@laliga':'LaLiga','@bundesliga':'Bundesliga'};
+function leagueOf(x){
+  if(x.sport==='Cricket')return x.tags.find(t=>t==='BBL'||t==='IPL'||t==='The Hundred')||'Cricket';
+  return x.tags.find(t=>LEAGUES.includes(t))||CH_LEAGUE[x.h]||'Football';
+}
+let opened=new Set(LS.get('opened',[]));
+function decorate(list){
+  const first=LS.get('first',null),f=first||{},now=Date.now(),ids=new Set(list.map(x=>x.id));
+  /* first time ever: everything already here counts as old, so the list doesn't all light up */
+  for(const x of list)if(!(x.id in f))f[x.id]=first?now:0;
+  for(const id in f)if(!ids.has(id)&&now-f[id]>10*864e5)delete f[id];
+  LS.set('first',f);
+  for(const x of list){x.lg=leagueOf(x);x.fresh=f[x.id]>0&&now-f[x.id]<NEW_FOR}
+  return list;
+}
+const isNew=x=>x.fresh&&!opened.has(x.id)&&!seen.has(x.id);
 
 const secs=iso=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
 const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condensed|match report|full match|mini.?match|\bhls?\b|\bday (?:\d|one|two|three|four|five)\b/i;
@@ -401,10 +425,12 @@ const COL={Soccer:'#1f7a4d',Cricket:'#c9a227'};
 function dayLabel(iso){const d=new Date(iso),n=new Date();const k=x=>x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate();const y=new Date(n);y.setDate(n.getDate()-1);
   return k(d)===k(n)?'Today':k(d)===k(y)?'Yesterday':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}
 function render(){
-  const sports=['All',...new Set(S.chans.map(c=>c.s))];if(!sports.includes(tab))tab='All';
-  $('tabs').innerHTML=sports.map(s=>`<button class="tab" data-t="${esc(s)}" aria-pressed="${s===tab}">${esc(s)}</button>`).join('');
+  const pool=items.filter(x=>!S.onlyMatches||isHL(x)),present=new Set(pool.map(x=>x.lg));
+  const tabs=['All',...LEAGUES.filter(l=>present.has(l))];if(!tabs.includes(tab))tab='All';
+  const nNew=t=>pool.filter(x=>(t==='All'||x.lg===t)&&!hidden.has(x.id)&&isNew(x)).length;
+  $('tabs').innerHTML=tabs.map(t=>{const n=nNew(t);return `<button class="tab" data-t="${esc(t)}" aria-pressed="${t===tab}">${esc(t)}${n?`<span class="nb" aria-label="${n} new">${n}</span>`:''}</button>`}).join('');
   $('banner').innerHTML=(!S.key?`<p class="note"><b>Demo mode.</b> These are sample titles to show how they get cleaned. Add your free YouTube API key in settings to load real highlights.</p>`:'')+errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
-  const shown=items.filter(x=>(tab==='All'||x.sport===tab)&&(!S.onlyMatches||isHL(x)));
+  const shown=pool.filter(x=>tab==='All'||x.lg===tab);
   const list=shown.filter(x=>!hidden.has(x.id)),nHid=shown.length-list.length;
   const foot=nHid?`<p class="hidnote">${nHid} hidden ${nHid===1?'match':'matches'} · <button id="unhideAll">Show again</button></p>`:'';
   if(!list.length){$('feed').innerHTML=`<p class="empty">${S.chans.length?'Nothing new here yet.':'Add a channel in settings to start.'}</p>`+foot;return}
@@ -415,7 +441,7 @@ function render(){
     const sn=seen.has(x.id),bx=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
     const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
     h+=`<div class="card"><button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
-      <span class="meta">${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
+      <span class="meta">${isNew(x)?'<span class="newc">New</span>':''}${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
       <span class="match">${rows}</span>
       ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
     </button><button class="hide" data-hide="${esc(x.id)}" aria-label="Hide ${x.a?esc(x.a+' versus '+x.b):'this match'}" title="Hide this match">✕</button></div>`;
@@ -447,7 +473,7 @@ $('feed').addEventListener('click',e=>{
   const hb=e.target.closest('[data-hide]');
   if(hb){hideMatch(hb.dataset.hide);return}
   if(suppressClick){suppressClick=false;return}   /* the click that ends a press-and-hold must not open the video */
-  if(e.target.closest('#unhideAll')){const ids=items.filter(x=>tab==='All'||x.sport===tab).map(x=>x.id);for(const id of ids)hidden.delete(id);saveHidden();render();return}
+  if(e.target.closest('#unhideAll')){const ids=items.filter(x=>tab==='All'||x.lg===tab).map(x=>x.id);for(const id of ids)hidden.delete(id);saveHidden();render();return}
   const r=e.target.closest('[data-rv]');
   if(r){e.stopPropagation();const id=r.dataset.rv;if(rvArm===id){revealed.add(id);LS.set('revealed',[...revealed]);render()}else{rvArm=id;r.textContent='Tap again to reveal the full title (may spoil it).'}return}
   const b=e.target.closest('.fx');if(b)openPlayer(items.find(x=>x.id===b.dataset.id));
@@ -482,6 +508,7 @@ function shield(ms){clearTimeout(shieldT);if(S.noShield){$('shield').hidden=true
 function markSeen(on){if(!cur||cur.demo)return;on?seen.add(cur.id):seen.delete(cur.id);LS.set('seen',[...seen].slice(-500));wtBtn()}
 function wtBtn(){const on=!!cur&&seen.has(cur.id);$('wt').setAttribute('aria-pressed',on);$('wt').textContent=on?'Watched ✓':'Mark watched'}
 function openPlayer(x){
+  if(x&&!x.demo&&!opened.has(x.id)){opened.add(x.id);LS.set('opened',[...opened].slice(-1000))}
   if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
   $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
   $('shield').hidden=S.noShield||!S.topMask;shLabel();
