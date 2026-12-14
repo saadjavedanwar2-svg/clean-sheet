@@ -131,6 +131,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <p style="margin-top:12px">Quick add (if a handle is wrong you'll see an error, so just remove it):</p>
     <div class="presets" id="presets"></div>
     <h3>Spoiler shields</h3>
+    <label class="chk"><input type="checkbox" id="myTeams"> My teams only in LaLiga (Real Madrid, Barcelona), Bundesliga (Bayern, Dortmund) and Serie A (AC Milan, Inter, Juventus, Como, Napoli). Other leagues show every match.</label>
     <label class="chk"><input type="checkbox" id="onlyMatches"> Match highlights only (hides Shorts, previews, press conferences, interviews and anything I can't identify as a match)</label>
     <label class="chk"><input type="checkbox" id="hideEnd"> Black out the last 15 seconds (YouTube end-screen cards show other results)</label>
     <label class="chk"><input type="checkbox" id="topMask"> Always cover the top of the video (stronger title protection, but hides the broadcaster's scoreboard)</label>
@@ -276,7 +277,7 @@ if(!LS.get('mig8',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.t
 if(!LS.get('mig7',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.toLowerCase()==='@cricketcomau')){ch.push({h:'@cricketcomau',s:'Cricket'});LS.set('chans',ch)}LS.set('mig7',true)}
 if(!LS.get('mig6',false)){LS.set('noShield',true);LS.set('mig6',true)}   /* one-time: YouTube's title is now clipped off, so the black strip starts off */
 const PRESETS=[['@fuboTVOfficial','Soccer',2],['@DAZNFootball','Soccer',1],['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@seriea','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
-let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@seriea',s:'Soccer'},{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),soundOn:LS.get('soundOn',true),topMask:LS.get('topMask',false),noShield:LS.get('noShield',true)};
+let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@seriea',s:'Soccer'},{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),soundOn:LS.get('soundOn',true),myTeams:LS.get('myTeams',true),topMask:LS.get('topMask',false),noShield:LS.get('noShield',true)};
 let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[])),hidden=new Set(LS.get('hidden',[]));
 const saveHidden=()=>LS.set('hidden',[...hidden].slice(-1000));
 let tab=LS.get('tab','All'),items=[],errors=[];
@@ -405,6 +406,12 @@ const IDX={};for(const[id,...ns]of TEAMS)for(const n of ns){const k=norm(n);if(k
 const AMBIG=new Set(['paris']);   /* "Paris" alone could be PSG or Paris FC: show initials rather than guess */
 for(const k of AMBIG)delete IDX[k];
 const LOGO_URL=id=>'https://a.espncdn.com/i/teamlogos/soccer/500/'+id+'.png';
+/* My teams: in these leagues, show a match only if one of these clubs plays. Leagues not listed show everything. */
+const MY_TEAMS={LaLiga:[86,83],Bundesliga:[132,124],'Serie A':[103,110,111,2572,114]};   /* Real Madrid, Barcelona | Bayern, Dortmund | AC Milan, Inter, Juventus, Como, Napoli */
+function teamOK(x){
+  const ids=S.myTeams&&MY_TEAMS[x.lg];if(!ids)return true;
+  return ids.includes(soccerId(x.a))||ids.includes(soccerId(x.b));
+}
 function soccerId(name){
   const n=norm(name);if(n in IDX)return IDX[n];if(n.length<4||AMBIG.has(n))return null;
   const ids=new Set(Object.keys(IDX).filter(k=>k.startsWith(n+' ')||k.endsWith(' '+n)).map(k=>IDX[k]));
@@ -425,7 +432,7 @@ const COL={Soccer:'#1f7a4d',Cricket:'#c9a227'};
 function dayLabel(iso){const d=new Date(iso),n=new Date();const k=x=>x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate();const y=new Date(n);y.setDate(n.getDate()-1);
   return k(d)===k(n)?'Today':k(d)===k(y)?'Yesterday':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}
 function render(){
-  const pool=items.filter(x=>!S.onlyMatches||isHL(x)),present=new Set(pool.map(x=>x.lg));
+  const pool=items.filter(x=>(!S.onlyMatches||isHL(x))&&teamOK(x)),present=new Set(pool.map(x=>x.lg));
   const tabs=['All',...LEAGUES.filter(l=>present.has(l))];if(!tabs.includes(tab))tab='All';
   const nNew=t=>pool.filter(x=>(t==='All'||x.lg===t)&&!hidden.has(x.id)&&isNew(x)).length;
   $('tabs').innerHTML=tabs.map(t=>{const n=nNew(t);return `<button class="tab" data-t="${esc(t)}" aria-pressed="${t===tab}">${esc(t)}${n?`<span class="nb" aria-label="${n} new">${n}</span>`:''}</button>`}).join('');
@@ -487,14 +494,14 @@ function drawChans(){
   $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s,n])=>`<button data-h="${esc(h)}" data-s="${esc(s)}" data-n="${n||0}">+ ${esc(h)}</button>`).join('');
 }
 function addChan(h,s,need){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push(need?{h,s,need}:{h,s});drawChans()}
-$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('soundOn').checked=S.soundOn;$('topMask').checked=S.topMask;drawChans();$('set').classList.add('on')});
+$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('soundOn').checked=S.soundOn;$('myTeams').checked=S.myTeams;$('topMask').checked=S.topMask;drawChans();$('set').classList.add('on')});
 $('closeSet').addEventListener('click',()=>$('set').classList.remove('on'));
 $('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){S.chans.splice(+b.dataset.del,1);drawChans()}});
 $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s,+b.dataset.n||0)});
 $('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').value);$('handle').value=''});
 $('save').addEventListener('click',()=>{
-  S.key=$('key').value.trim()||DEFAULT_KEY;S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.soundOn=$('soundOn').checked;S.topMask=$('topMask').checked;
-  for(const k of ['key','chans','onlyMatches','hideEnd','showTime','soundOn','topMask'])LS.set(k,S[k]);
+  S.key=$('key').value.trim()||DEFAULT_KEY;S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.soundOn=$('soundOn').checked;S.myTeams=$('myTeams').checked;S.topMask=$('topMask').checked;
+  for(const k of ['key','chans','onlyMatches','hideEnd','showTime','soundOn','myTeams','topMask'])LS.set(k,S[k]);
   $('set').classList.remove('on');load();
 });
 
