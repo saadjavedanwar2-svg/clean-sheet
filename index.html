@@ -130,11 +130,10 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <button class="btn ghost" id="addChan" style="width:100%">Add channel</button>
     <p style="margin-top:12px">Quick add (if a handle is wrong you'll see an error, so just remove it):</p>
     <div class="presets" id="presets"></div>
-    <h3>Spoiler shields</h3>
+    <h3>Options</h3>
     <label class="chk"><input type="checkbox" id="myTeams"> My teams only in LaLiga (Real Madrid, Barcelona), Bundesliga (Bayern, Dortmund) and Serie A (AC Milan, Inter, Juventus, Como, Napoli). Other leagues show every match.</label>
     <label class="chk"><input type="checkbox" id="onlyMatches"> Match highlights only (hides Shorts, previews, press conferences, interviews and anything I can't identify as a match)</label>
     <label class="chk"><input type="checkbox" id="hideEnd"> Black out the last 15 seconds (YouTube end-screen cards show other results)</label>
-    <label class="chk"><input type="checkbox" id="topMask"> Always cover the top of the video (stronger title protection, but hides the broadcaster's scoreboard)</label>
     <label class="chk"><input type="checkbox" id="soundOn"> Start videos with sound</label>
     <label class="chk"><input type="checkbox" id="showTime"> Show elapsed time while playing (length can hint at extra time)</label>
     <button class="btn" id="save" style="width:100%;margin-top:16px">Save &amp; refresh</button>
@@ -151,8 +150,6 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .box iframe,#yt{position:absolute;left:0;width:100%;border:0;--k:max(24%,72px);top:calc(-1*var(--k));height:calc(100% + 2*var(--k))}
 /* The YouTube player is made taller than the video. YouTube centres the video and draws its title, logo and
    pause suggestions in the empty bands above and below, which sit outside the box and are clipped away. */
-.shield{position:absolute;left:0;right:0;top:0;height:max(30%,68px);z-index:2;background:linear-gradient(#000 82%,transparent)}
-.shield[hidden]{display:none}
 .tap{position:absolute;inset:0;z-index:3;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .rip{position:absolute;top:50%;transform:translateY(-50%);padding:10px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:800 22px/1 'Barlow Condensed',sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
 .rip.l{left:12%}.rip.r{right:12%}.rip.on{opacity:1}
@@ -164,7 +161,6 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 .bar button{min-width:52px;height:52px;border-radius:14px;background:#1a2029;font-weight:600;padding:0 12px}
 .bar .main{background:var(--hi);color:#000;min-width:72px}
 .bar #wt[aria-pressed=true]{background:var(--pitch);color:#fff}
-#sh[aria-pressed=false],#cSh[aria-pressed=false]{background:#5a2328;color:#fff}
 .hint{text-align:center;color:var(--dim);font-size:13px;margin:0;padding:0 12px}
 .ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
 /* Full-screen mode: only the video. In portrait (phone rotation lock on) the whole stage is turned 90° so you hold the phone sideways. */
@@ -195,10 +191,9 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
   <div class="ptop"><b id="pTitle"></b><button class="x" id="closeP" aria-label="Close player">×</button></div>
   <div class="stage"><div class="box">
     <div id="yt"></div>
-    <div class="shield" id="shield" hidden></div>
     <div class="tap" id="tap"><span class="rip l" id="ripL"></span><span class="rip r" id="ripR"></span></div>
     <button class="sndhint" id="sndHint" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Tap for sound</button>
-    <div class="ctl" id="ctl"><button class="big" id="big" aria-label="Pause">❚❚</button><div class="ctlbot"><input type="range" class="seek" id="cSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"><div class="row"><button id="cSnd">Sound off</button><button id="cSh" aria-pressed="true">Title hider: on</button><button id="cExit">Exit full screen</button></div></div></div>
+    <div class="ctl" id="ctl"><button class="big" id="big" aria-label="Pause">❚❚</button><div class="ctlbot"><input type="range" class="seek" id="cSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"><div class="row"><button id="cSnd">Sound off</button><button id="cExit">Exit full screen</button></div></div></div>
     <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button></div></div>
   </div></div>
   <div class="seekrow"><input type="range" class="seek" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div>
@@ -208,7 +203,6 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
     <button id="fwd" aria-label="Forward 10 seconds">+10</button>
     <button id="snd" aria-label="Sound">Sound off</button>
     <button id="fs" aria-label="Full screen">Full screen</button>
-    <button id="sh" aria-pressed="true">Title hider: on</button>
     <button id="wt" aria-pressed="false">Mark watched</button>
     <span id="clock" hidden>0:00</span>
   </div>
@@ -307,9 +301,8 @@ if(!LS.get('mig4',false)){   /* one-time: switch to the built-in key and add the
 }
 if(!LS.get('mig8',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.toLowerCase()==='@seriea')){ch.push({h:'@seriea',s:'Soccer'});LS.set('chans',ch)}LS.set('mig8',true)}
 if(!LS.get('mig7',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.toLowerCase()==='@cricketcomau')){ch.push({h:'@cricketcomau',s:'Cricket'});LS.set('chans',ch)}LS.set('mig7',true)}
-if(!LS.get('mig6',false)){LS.set('noShield',true);LS.set('mig6',true)}   /* one-time: YouTube's title is now clipped off, so the black strip starts off */
 const PRESETS=[['@fuboTVOfficial','Soccer',2],['@DAZNFootball','Soccer',1],['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@seriea','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
-let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@seriea',s:'Soccer'},{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),soundOn:LS.get('soundOn',true),myTeams:LS.get('myTeams',true),topMask:LS.get('topMask',false),noShield:LS.get('noShield',true)};
+let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@seriea',s:'Soccer'},{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),soundOn:LS.get('soundOn',true),myTeams:LS.get('myTeams',true)};
 let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[])),hidden=new Set(LS.get('hidden',[]));
 const saveHidden=()=>LS.set('hidden',[...hidden].slice(-1000));
 let tab=LS.get('tab','All'),items=[],errors=[];
@@ -526,31 +519,27 @@ function drawChans(){
   $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s,n])=>`<button data-h="${esc(h)}" data-s="${esc(s)}" data-n="${n||0}">+ ${esc(h)}</button>`).join('');
 }
 function addChan(h,s,need){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push(need?{h,s,need}:{h,s});drawChans()}
-$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('soundOn').checked=S.soundOn;$('myTeams').checked=S.myTeams;$('topMask').checked=S.topMask;drawChans();$('set').classList.add('on')});
+$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('soundOn').checked=S.soundOn;$('myTeams').checked=S.myTeams;drawChans();$('set').classList.add('on')});
 $('closeSet').addEventListener('click',()=>$('set').classList.remove('on'));
 $('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){S.chans.splice(+b.dataset.del,1);drawChans()}});
 $('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s,+b.dataset.n||0)});
 $('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').value);$('handle').value=''});
 $('save').addEventListener('click',()=>{
-  S.key=$('key').value.trim()||DEFAULT_KEY;S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.soundOn=$('soundOn').checked;S.myTeams=$('myTeams').checked;S.topMask=$('topMask').checked;
-  for(const k of ['key','chans','onlyMatches','hideEnd','showTime','soundOn','myTeams','topMask'])LS.set(k,S[k]);
+  S.key=$('key').value.trim()||DEFAULT_KEY;S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.soundOn=$('soundOn').checked;S.myTeams=$('myTeams').checked;
+  for(const k of ['key','chans','onlyMatches','hideEnd','showTime','soundOn','myTeams'])LS.set(k,S[k]);
   $('set').classList.remove('on');load();
 });
 
 /* ---------- spoiler-safe player ---------- */
-let P=null,cur=null,ticker=null,ready=false,muted=true,shieldT=null,lastSt=-1;
+let P=null,cur=null,ticker=null,ready=false,muted=true,lastSt=-1;
 const cover=(msg,btn)=>{$('cover').hidden=false;$('cMsg').textContent=msg;$('cBtn').textContent=btn||'Play';$('cBtn').hidden=!btn};
 const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-/* YouTube flashes the video title over the top of the player whenever playback starts, resumes or jumps.
-   The shield blacks out that strip for a few seconds each time (or always, if the setting is on). */
-function shield(ms){clearTimeout(shieldT);if(S.noShield){$('shield').hidden=true;return}$('shield').hidden=false;if(S.topMask)return;shieldT=setTimeout(()=>{$('shield').hidden=true},ms||5000)}
 function markSeen(on){if(!cur||cur.demo)return;on?seen.add(cur.id):seen.delete(cur.id);LS.set('seen',[...seen].slice(-500));wtBtn()}
 function wtBtn(){const on=!!cur&&seen.has(cur.id);$('wt').setAttribute('aria-pressed',on);$('wt').textContent=on?'Watched ✓':'Mark watched'}
 function openPlayer(x){
   if(x&&!x.demo&&!opened.has(x.id)){opened.add(x.id);LS.set('opened',[...opened].slice(-1000))}
   if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
   $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
-  $('shield').hidden=S.noShield||!S.topMask;shLabel();
   dragging=false;$('seek').value=$('cSeek').value=0;hideCtl();
   if(touch.matches&&landscape.matches)enterFull(false);
   if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
@@ -567,10 +556,10 @@ function mk(id){
 function onState(e){
   const st=e.data;$('pp').textContent=$('big').textContent=st===1?'❚❚':'▶';$('big').setAttribute('aria-label',st===1?'Pause':'Play');
   if(!$('player').classList.contains('on'))return;
-  if(st===1){if(lastSt!==1){shield();noCC()}$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400);if($('ctl').classList.contains('on'))showCtl()}
-  else if(st===2){syncSeek();showCtl(true);shield(864e5)}   /* YouTube shows the title while paused: keep the strip up (if the hider is on) */
+  if(st===1){if(lastSt!==1)noCC();$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400);if($('ctl').classList.contains('on'))showCtl()}
+  else if(st===2){syncSeek();showCtl(true)}
   else if(st===0)finish();
-  else if(st===3){shield(60000);if(!$('cover').hidden)cover('Loading…')}
+  else if(st===3){if(!$('cover').hidden)cover('Loading…')}
   lastSt=st;
 }
 function tick(){
@@ -579,7 +568,7 @@ function tick(){
   if(S.hideEnd&&d>40&&d-t<15)finish();
 }
 function finish(){markSeen(true);closePlayer()}
-function closePlayer(){exitFull();hideCtl();sndHint(false);clearInterval(ticker);clearTimeout(shieldT);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
+function closePlayer(){exitFull();hideCtl();sndHint(false);clearInterval(ticker);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
 const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
 /* captions off: YouTube can switch automatic captions on by itself (especially when muted), and they can spell out the commentary */
 function noCC(){try{P?.unloadModule?.('captions');P?.unloadModule?.('cc')}catch(err){}}
@@ -593,7 +582,7 @@ for(const ev of ['input','pointerdown','touchstart'])$('cSeek').addEventListener
 $('cSeek').addEventListener('change',()=>showCtl(P?.getPlayerState?.()!==1));
 function seekBy(sec){
   if(!P?.getCurrentTime)return false;const d=P.getDuration(),max=S.hideEnd&&d>40?d-16:d-1;
-  shield();P.seekTo(Math.max(0,Math.min(P.getCurrentTime()+sec,max)),true);syncSeek();return true;
+  P.seekTo(Math.max(0,Math.min(P.getCurrentTime()+sec,max)),true);syncSeek();return true;
 }
 /* ---------- seek bar: its end is where the end blackout starts, so it can't jump you into the last 15 s ---------- */
 let dragging=false,dragT=null;
@@ -605,7 +594,7 @@ function syncSeek(){
 for(const id of ['seek','cSeek']){
   const el=$(id),other=$(id==='seek'?'cSeek':'seek');
   el.addEventListener('input',()=>{dragging=true;clearTimeout(dragT);other.value=el.value;const m=seekMax();if(m>0)$('clock').textContent=fmt(el.value/1000*m)});
-  el.addEventListener('change',()=>{const m=seekMax();if(P?.seekTo&&m>0){shield();P.seekTo(el.value/1000*m,true)}dragging=false});
+  el.addEventListener('change',()=>{const m=seekMax();if(P?.seekTo&&m>0){P.seekTo(el.value/1000*m,true)}dragging=false});
   /* a finger lifted without a change event must not freeze the bar */
   for(const ev of ['pointerup','touchend'])el.addEventListener(ev,()=>{clearTimeout(dragT);dragT=setTimeout(()=>{dragging=false},400)});
   /* on the paused screen, touching the bar must not count as "tap to resume" */
@@ -646,14 +635,14 @@ const PL=$('player'),landscape=matchMedia('(orientation: landscape)'),touch=matc
 let fullAuto=false,nativeFS=false;
 const rotated=()=>PL.classList.contains('full')&&!landscape.matches;
 async function enterFull(manual){
-  fullAuto=!manual;PL.classList.add('full');shield();
+  fullAuto=!manual;PL.classList.add('full');
   if(!manual)return;   /* real full screen and orientation lock need a tap; they work on Android, not on iPhone */
   try{if(PL.requestFullscreen&&!document.fullscreenElement){await PL.requestFullscreen({navigationUI:'hide'});nativeFS=true}}catch(err){}
   try{await screen.orientation?.lock?.('landscape')}catch(err){}
 }
 function exitFull(){
   if(!PL.classList.contains('full'))return;
-  PL.classList.remove('full');fullAuto=false;shield();
+  PL.classList.remove('full');fullAuto=false;
   try{screen.orientation?.unlock?.()}catch(err){}
   if(nativeFS&&document.fullscreenElement){nativeFS=false;document.exitFullscreen().catch(()=>{})}
   nativeFS=false;
@@ -677,13 +666,6 @@ landscape.addEventListener('change',()=>{
   else if(!landscape.matches&&fullAuto)exitFull();
 });
 $('wt').addEventListener('click',()=>markSeen(!(cur&&seen.has(cur.id))));
-/* title hider on/off: the black strip that covers YouTube's title. Remembered on this phone. */
-function shLabel(){for(const id of ['sh','cSh']){$(id).textContent='Title hider: '+(S.noShield?'off':'on');$(id).setAttribute('aria-pressed',!S.noShield)}}
-function shToggle(e){
-  e&&e.stopPropagation();S.noShield=!S.noShield;LS.set('noShield',S.noShield);shLabel();
-  clearTimeout(shieldT);$('shield').hidden=S.noShield||!S.topMask;   /* off: hide now; on: return at the next start, resume or skip */
-}
-$('sh').addEventListener('click',shToggle);$('cSh').addEventListener('click',shToggle);
 $('closeP').addEventListener('click',closePlayer);
 
 /* ---------- demo titles (sample data, not real results) ---------- */
