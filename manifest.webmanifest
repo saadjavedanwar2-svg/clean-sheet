@@ -1,6 +1,6 @@
 {
-  "name": "Matchday",
-  "short_name": "Matchday",
+  "name": "Clean Sheet",
+  "short_name": "Clean Sheet",
   "description": "Football and cricket highlights",
   "start_url": "./",
   "scope": "./",
