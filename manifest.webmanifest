@@ -1,7 +1,7 @@
 {
-  "name": "Clean Sheet",
-  "short_name": "Clean Sheet",
-  "description": "Spoiler-free football and cricket highlights",
+  "name": "Matchday",
+  "short_name": "Matchday",
+  "description": "Football and cricket highlights",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
