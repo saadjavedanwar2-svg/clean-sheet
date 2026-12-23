@@ -394,6 +394,7 @@ const LEAGUES=['Premier League','Champions League','Europa League','Conference L
 const CH_LEAGUE={'@fubotvofficial':'Premier League','@premierleague':'Premier League','@daznfootball':'Champions League','@championsleague':'Champions League','@seriea':'Serie A','@laliga':'LaLiga','@bundesliga':'Bundesliga'};
 function leagueOf(x){
   if(x.sport==='Cricket')return x.tags.find(t=>t==='BBL'||t==='IPL'||t==='The Hundred')||'Cricket';
+  if(x.tags.includes('Coppa Italia')||x.tags.includes('Supercoppa'))return 'Serie A';   /* Italian cups sit in the Serie A tab */
   return x.tags.find(t=>LEAGUES.includes(t))||CH_LEAGUE[x.h]||'Football';
 }
 let opened=new Set(LS.get('opened',[]));
@@ -407,12 +408,13 @@ function decorate(list){
   return list;
 }
 /* Serie A posts a short cut first and the extended one about two days later: keep one card per game, the extended
-   cut once it exists. Watched, hidden and opened marks move over to the cut that stays. */
+   cut once it exists. It also posts an Italian copy of each ("Serie A ENILIVE", "maxi sintesi"), and DAZN covers the
+   same games. Order of choice: English, then extended, then the Serie A channel, then the longer one. Watched, hidden and opened marks move over to the cut that stays. */
 function oneCut(list){
-  const best=new Map(),drop=new Set(),ext=x=>x.tags.includes('Extended')?1:0;
+  const best=new Map(),drop=new Set(),rank=x=>(/enilive|maxi sintesi/i.test(x.title)?0:4)+(x.tags.includes('Extended')?2:0)+(x.h==='@seriea'?1:0);
   const key=x=>[x.tags.find(t=>COMP.some(c=>c[0]===t))||x.lg,soccerId(x.a)||norm(x.a),soccerId(x.b)||norm(x.b)].join('|');
-  const mine=list.filter(x=>x.h==='@seriea'&&isHL(x));
-  for(const x of mine){const k=key(x),c=best.get(k);if(!c||ext(x)>ext(c)||(ext(x)===ext(c)&&x.dur>c.dur))best.set(k,x)}
+  const mine=list.filter(x=>x.lg==='Serie A'&&isHL(x));
+  for(const x of mine){const k=key(x),c=best.get(k);if(!c||rank(x)>rank(c)||(rank(x)===rank(c)&&x.dur>c.dur))best.set(k,x)}
   for(const x of mine){
     const keep=best.get(key(x));if(keep===x)continue;
     drop.add(x);for(const s of[seen,hidden,opened])if(s.delete(x.id))s.add(keep.id);
