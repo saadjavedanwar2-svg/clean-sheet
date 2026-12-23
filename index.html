@@ -312,7 +312,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const SPOIL=/\b(beat|beats|beaten|thrash\w*|stun\w*|wins?|won|winner|victory|defeat\w*|draws?|drew|held|holds?|comeback|rout\w*|hammer\w*|edges?|edged|sinks?|sank|crush\w*|hat-?trick|brace|late|dramatic|thrill\w*|upset|shock\w*|clinch\w*|seal\w*|knocks?|through|eliminat\w*|surviv\w*|collaps\w*|centur\w*|ton|hundred|fifer|five-?for|wickets?|runs?|chas\w*|record|scores?|scored|unbeaten|double|treble|stoppage|penalt\w*|pens|own goal|stunner|screamer|cruis\w*|romp\w*|demolish\w*|destroy\w*|dominat\w*|rescue\w*|snatch\w*|secure\w*|reach\w*|into|out|level|lead|leads)\b/i;
 const NOISE=/\b(extended|official|full|match|recap|all goals?|goals?|hd|4k|highlights?|live|reaction|maxi|sintesi)\b/gi;   /* maxi sintesi = Italian 'extended highlights' */
 const STOP=/\s(?:\d+(?:st|nd|rd|th)\b|test\b|odi\b|t20i?\b|day\b|highlights?\b|extended\b|match\b|innings\b|series\b|final\b|semi|quarter|round\b|leg\b|game\b|at\b|in\b|[-–—(\[,!?])|[(\[,!?]/i;
-const COMP=[['Premier League',/premier league|\bepl\b/i],['Champions League',/champions league|\bucl\b/i],['Conference League',/conference league|\buecl\b/i],['Europa League',/europa league|\buel\b/i],['Ligue 1',/ligue 1\b/i],['LaLiga',/la ?liga/i],['Serie A',/serie a\b/i],['Bundesliga',/bundesliga/i],['FA Cup',/fa cup/i],['League Cup',/carabao|league cup/i],['World Cup',/world cup/i],['IPL',/\bipl\b/i],['BBL',/\bbbl\b|big bash/i],['The Hundred',/the hundred/i]];
+const COMP=[['Premier League',/premier league|\bepl\b/i],['Champions League',/champions league|\bucl\b/i],['Conference League',/conference league|\buecl\b/i],['Europa League',/europa league|\buel\b/i],['Ligue 1',/ligue 1\b/i],['LaLiga',/la ?liga/i],['Coppa Italia',/coppa italia/i],['Supercoppa',/supercoppa|ea sports fc supercup/i],['Serie A',/serie a\b/i],['Bundesliga',/bundesliga/i],['FA Cup',/fa cup/i],['League Cup',/carabao|league cup/i],['World Cup',/world cup/i],['IPL',/\bipl\b/i],['BBL',/\bbbl\b|big bash/i],['The Hundred',/the hundred/i]];
 const SEP=/\s[|•·]\s|\s[–—]\s|:\s|\|/;
 function team(s,left){
   if(!left){const i=s.search(/[(\[]/);if(i>=0)s=s.slice(0,i)}
@@ -339,6 +339,14 @@ function clean(title){
       const k=seg.match(/^(.+?)\s(?:-|x)\s(.+)$/);if(!k)continue;
       const p=team(k[1],1),q=team(k[2],0);
       if(p&&q&&(knownTeam(p)||knownTeam(q))){a=p;b=q;break}
+    }
+    /* Serie A short cuts: "Headline | ROMA-JUVENTUS | HIGHLIGHTS", no spaces and no score. Needs two different
+       clubs we know, or an all-caps pair with one we know, so names like "Paris Saint-Germain" don't match. */
+    if(!a)for(const seg of t.split(SEP)){
+      const k=seg.trim().match(/^([\p{L}.' ]+)-([\p{L}.' ]+)$/u);if(!k)continue;
+      const p=team(k[1],1),q=team(k[2],0);if(!p||!q)continue;
+      const i=soccerId(p),j=soccerId(q);
+      if(i!==j&&((i&&j)||seg===seg.toUpperCase())){a=p;b=q;break}
     }
   }
   const tags=[];for(const[n,r]of COMP)if(r.test(t)){tags.push(n);break}
@@ -376,7 +384,7 @@ async function load(){
       return vids;
     }catch(e){errors.push(c.h+': '+e.message);return[]}
   }));
-  items=decorate(res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at)));
+  items=oneCut(decorate(res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at))));
   render();
 }
 /* ---------- leagues (tabs) and "New" ---------- */
@@ -398,11 +406,25 @@ function decorate(list){
   for(const x of list){x.lg=leagueOf(x);x.fresh=f[x.id]>0&&now-f[x.id]<NEW_FOR}
   return list;
 }
+/* Serie A posts a short cut first and the extended one about two days later: keep one card per game, the extended
+   cut once it exists. Watched, hidden and opened marks move over to the cut that stays. */
+function oneCut(list){
+  const best=new Map(),drop=new Set(),ext=x=>x.tags.includes('Extended')?1:0;
+  const key=x=>[x.tags.find(t=>COMP.some(c=>c[0]===t))||x.lg,soccerId(x.a)||norm(x.a),soccerId(x.b)||norm(x.b)].join('|');
+  const mine=list.filter(x=>x.h==='@seriea'&&isHL(x));
+  for(const x of mine){const k=key(x),c=best.get(k);if(!c||ext(x)>ext(c)||(ext(x)===ext(c)&&x.dur>c.dur))best.set(k,x)}
+  for(const x of mine){
+    const keep=best.get(key(x));if(keep===x)continue;
+    drop.add(x);for(const s of[seen,hidden,opened])if(s.delete(x.id))s.add(keep.id);
+  }
+  if(drop.size){LS.set('seen',[...seen].slice(-500));saveHidden();LS.set('opened',[...opened].slice(-1000))}
+  return list.filter(x=>!drop.has(x));
+}
 const isNew=x=>x.fresh&&!opened.has(x.id)&&!seen.has(x.id);
 
 const secs=iso=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
 const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condensed|match report|full match|mini.?match|\bhls?\b|\bday (?:\d|one|two|three|four|five)\b/i;
-const NOT=/primavera|\bunder[- ]?(?:17|19|20|21|23)\b|\bu(?:17|19|20|21|23)\b|press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings|how the|unfolded|everything you need|the story|classic final|ultimate/i;
+const NOT=/primavera|cinematic|\bunder[- ]?(?:17|19|20|21|23)\b|\bu(?:17|19|20|21|23)\b|press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings|how the|unfolded|everything you need|the story|classic final|classic (?:match )?highlights|ultimate/i;   /* 'classic highlights' = Serie A reposting last season's meeting of the same two clubs */
 const longEnough=(x,sec)=>!(x.dur>=0)||x.dur>=sec;
 function isHL(x){
   if(!x.a||NOT.test(x.title))return false;
