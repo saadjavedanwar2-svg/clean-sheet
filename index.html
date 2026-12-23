@@ -643,7 +643,10 @@ function openPlayer(x){
 /* everything up to loadVideoById runs inside your tap when the player is ready, so sound is usually allowed */
 function start(id){
   playId=id;played=false;lastSt=-1;cover('Loading…');
-  clearTimeout(watch);watch=setTimeout(()=>{if(isOn()&&!$('cover').hidden&&![1,3].includes(state()))P&&ready?cover('Ready when you are.','Play',play):cover('Still connecting to YouTube…')},4000);
+  clearTimeout(watch);watch=setTimeout(()=>{
+    if(P&&ready&&![1,3].includes(state())){cover('Ready when you are.','Play',play);return}
+    watch=setTimeout(()=>{if(isOn()&&!$('cover').hidden)cover('This is taking longer than usual.','Try again',()=>start(playId))},8000);   /* stuck: never leave a dead "Loading…" */
+  },4000);
   if(P){if(ready){muted=!S.soundOn;muted?P.mute():P.unMute();sndLabel();P.loadVideoById({videoId:id,startSeconds:resumeAt()})}return}   /* not ready yet: onReady picks up playId */
   loadYT().then(()=>{if(!P&&isOn())mk()},()=>{clearTimeout(watch);cover("Couldn't reach YouTube. Check your connection.",'Try again',()=>start(playId))});
 }
