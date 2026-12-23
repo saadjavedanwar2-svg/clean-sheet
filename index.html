@@ -8,39 +8,166 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#04070a">
 <meta name="apple-mobile-web-app-title" content="Clean Sheet">
+<title>Clean Sheet</title>
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Clean Sheet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,900&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+<link rel="preload" href="fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-/* VOICE: matchday scoreboard at night, calm, nothing given away
-   IDEA: a stadium scoreboard with the score panel blanked out
-   PICTURE: the fixture list itself; big condensed team names, a blank score slot
-   COLOUR+TYPE: night pitch #0b0f14, chalk white, floodlight yellow; Barlow Condensed + Barlow
-   LAYOUT: one column feed, sticky tabs, full-screen player sheet */
-:root{color-scheme:dark;--bg:#0b0f14;--card:#141a22;--line:#232c38;--ink:#eef2f6;--dim:#8b97a6;--hi:#ffd23f;--pitch:#1f7a4d}
+/* Dark glass with an electric green-to-blue accent. Fonts are served from this site. */
+@font-face{font-family:Barlow;font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format('woff2')}
+@font-face{font-family:Barlow;font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-800.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:800;font-display:swap;src:url(fonts/barlow-condensed-800-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+:root{color-scheme:dark;--bg:#04070a;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09);--ink:#eef2f6;--dim:rgba(235,240,245,.55);--hi:#19f5b5;--hi2:#1fa8ff;--grad:linear-gradient(120deg,#19f5b5,#1fa8ff);--on:#031015;--pitch:#1f7a4d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html.lock{overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(70vmax 45vmax at 0% -5%,rgba(25,245,181,.17),transparent 60%),
+  radial-gradient(70vmax 50vmax at 100% 0%,rgba(31,120,255,.20),transparent 62%),
+  radial-gradient(60vmax 40vmax at 50% 110%,rgba(0,190,255,.09),transparent 60%)}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
-:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--hi2);outline-offset:2px}
+.player:focus{outline:none}
+
+/* ---------- header and tabs ---------- */
+header{position:sticky;top:0;z-index:5;background:rgba(8,9,12,.55);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.06);box-shadow:0 1px 0 rgba(31,168,255,.16)}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}
+.logo{flex:1;margin:0;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}   /* no visible logo; name kept for screen readers */
+.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(31,168,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.icon svg{width:22px;height:22px}
+.icon.busy svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:8px;padding:4px 16px 12px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:rgba(235,240,245,.72);font-weight:600;white-space:nowrap}
+.tab[aria-pressed=true]{background:var(--grad);color:var(--on);border-color:transparent}
+.tab:hover{border-color:rgba(31,168,255,.35)}
+.nb{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--grad);color:var(--on);font-size:12px;font-weight:700;display:inline-grid;place-items:center}
+.tab[aria-pressed=true] .nb{background:var(--on);color:var(--hi)}
+
+/* ---------- feed ---------- */
+main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
+.day{font:600 13px/1 Barlow,sans-serif;color:var(--dim);letter-spacing:.02em;margin:28px 4px 12px}
+#feed>.day:first-child{margin-top:14px}
+.card{position:relative;margin-bottom:16px}
+/* dark glass face, green-to-blue edge, faint blue glow */
+.fx{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;text-align:left;padding:14px 16px 16px;position:relative;overflow:hidden;border:1px solid transparent;border-radius:20px;
+  background:linear-gradient(180deg,rgba(16,24,31,.94),rgba(8,13,18,.94)) padding-box,linear-gradient(135deg,rgba(25,245,181,.55),rgba(31,168,255,.10) 45%,rgba(31,168,255,.45)) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 34px -18px rgba(0,0,0,.9),0 0 28px -16px rgba(31,168,255,.6);
+  transition:border-color .2s,transform .1s;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.fx:hover{border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 34px -18px rgba(0,0,0,.9),0 0 30px -10px rgba(25,245,181,.55)}
+.fx:active{transform:scale(.995)}
+.fx.seen{opacity:.55}
+.fx.pressing{transform:scale(.97);opacity:.7;transition:transform .43s ease .12s,opacity .43s ease .12s}   /* starts after .12 s so quick taps don't flinch */
+.card.gone{opacity:0;transform:scale(.96);transition:opacity .18s,transform .18s}
+.match{display:grid;gap:10px}
+.side{display:grid;grid-template-columns:36px minmax(0,1fr) 40px;gap:12px;align-items:center}
+.nm{font:800 clamp(21px,5.6vw,26px)/1.05 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.nm.unk{color:var(--dim)}
+.lg{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;overflow:hidden}
+.lg img{width:32px;height:32px;object-fit:contain}
+.lg.dark img{filter:brightness(0) invert(1)}   /* all-black crests vanish on a dark card, so draw them white */
+.lg.flag img{width:36px;height:36px;object-fit:cover;border-radius:50%}
+.lg.mono{background:var(--mc,#2a3442);font:800 13px/1 'Barlow Condensed',sans-serif;color:#fff;letter-spacing:.02em;box-shadow:inset 0 0 0 1px rgba(31,168,255,.3)}
+.sc{height:34px;border-radius:9px;background:rgba(0,0,0,.45);border:1px solid rgba(31,168,255,.16);display:grid;place-items:center;font:800 16px/1 'Barlow Condensed',sans-serif;color:rgba(31,168,255,.5);box-shadow:inset 0 1px 4px rgba(0,0,0,.6)}
+.fx.seen .sc{color:var(--hi)}
+.meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px;min-height:22px;align-items:center;padding-right:48px}
+.tag,.wch,.newc{padding:0 8px;border-radius:999px;font-weight:500}
+.tag{color:#d6f3ff;background:rgba(31,168,255,.08);border:1px solid rgba(31,168,255,.22)}
+.wch{background:rgba(25,245,181,.12);color:var(--hi);border:1px solid rgba(25,245,181,.3)}
+.newc{background:var(--grad);color:var(--on);font-weight:700}
+.reveal{justify-self:start;font-size:13px;color:var(--dim);min-height:32px;text-decoration:underline dotted}
+/* the hide button sits beside (not inside) the card's own button */
+.hide{position:absolute;right:8px;top:5px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--dim);font-size:14px;line-height:1;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+.hide:hover,.hide:focus-visible{color:#fff;background:rgba(255,255,255,.1)}
+@media (pointer:coarse){.hide{display:none}.meta{padding-right:0}}   /* phones: press and hold instead */
+.empty{text-align:center;color:var(--dim);padding:48px 12px}
+.hidnote{text-align:center;color:var(--dim);font-size:14px;margin:18px 0 0}
+.hidnote button{color:rgba(235,240,245,.85);text-decoration:underline;min-height:44px;padding:0 6px}
+.err{color:#ff8a8a;font-size:14px;margin:6px 2px}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:14px;background:rgba(22,25,32,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:6px 8px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:15px;max-width:calc(100vw - 24px)}
+.toast button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;color:var(--hi);font-weight:600}
+
+/* ---------- settings ---------- */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+.sheet.on{display:flex}
+.panel{background:rgba(16,18,24,.72);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);width:100%;max-width:720px;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border-radius:20px 20px 0 0;border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 -10px 40px -20px rgba(31,168,255,.5);padding:20px 16px 0}
+.panel h2{flex:1;font:800 30px/1.05 'Barlow Condensed',sans-serif;margin:0 0 4px}
+.panel h3,.panel summary{font:600 15px/1.2 Barlow,system-ui,sans-serif;margin:22px 0 8px;color:var(--dim)}
+.panel summary{cursor:pointer;padding:8px 0;margin:14px 0 0}
+.panel p{font-size:14px;color:var(--dim);margin:4px 0 10px}
+.field{width:100%;min-height:48px;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.row .field{flex:1}
+.row select.field{flex:0 0 112px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;background:var(--grad);color:var(--on);font-weight:600}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink)}
+.btn.wide{width:100%}
+.save{position:sticky;bottom:0;margin:8px -16px 0;padding:12px 16px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(10,13,18,.96) 28%)}   /* always in reach */
+.chan{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);border-radius:12px;margin-bottom:6px}
+.chan b{flex:1;font-weight:600;overflow-wrap:anywhere}
+.chan small{color:var(--dim)}
+.x{width:44px;height:44px;border-radius:10px;color:var(--dim);font-size:22px}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;font-size:15px}
+.chk input{width:22px;height:22px;accent-color:var(--hi);flex:none;margin-top:2px}
+.chk small{display:block;color:var(--dim);font-size:13px;line-height:1.4}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{min-height:40px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:14px}
+
+/* ---------- player ---------- */
+.player{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column}
+.player.on{display:flex}
+.ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+.ptop b{flex:1;font:800 20px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
+.box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9;overflow:hidden}
+/* size the video to the space actually left after the title row and controls, so they never fall off the bottom */
+@supports (width:1cqw){.box{width:min(100cqw,calc(100cqh*16/9))}}
+/* The YouTube player is made taller than the video. YouTube centres the video and draws its title, logo and
+   pause suggestions in the empty bands above and below, which sit outside the box and are clipped away. */
+.box iframe,#yt{position:absolute;left:0;width:100%;border:0;--k:max(24%,72px);top:calc(-1*var(--k));height:calc(100% + 2*var(--k))}
+.tap{position:absolute;inset:0;z-index:3;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.rip{position:absolute;top:50%;transform:translateY(-50%);padding:10px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:800 22px/1 'Barlow Condensed',sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
+.rip.l{left:12%}.rip.r{right:12%}.rip.on{opacity:1}
+.cover{position:absolute;inset:0;z-index:6;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
+.cover b{display:block;font:800 26px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px}
+.cover span{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}
+.seekrow{padding:10px 16px 0}
+.seek{display:block;width:100%;height:44px;margin:0;accent-color:var(--hi);background:transparent;cursor:pointer;touch-action:none}
+.bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;flex-wrap:wrap}
+.bar button{min-width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);font-weight:600;padding:0 12px}
+.bar .main{background:var(--grad);color:var(--on);min-width:72px;border-color:transparent}
+.bar #wt[aria-pressed=true]{background:var(--pitch);color:#fff}
+#clock{color:var(--dim);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
+.hint{text-align:center;color:var(--dim);font-size:13px;margin:0;padding:0 12px calc(8px + env(safe-area-inset-bottom))}
+/* tap the video: see-through controls appear for 3 s (they stay while paused); nothing is blacked out */
+.ctl{position:absolute;inset:0;z-index:5;display:grid;grid-template-rows:1fr auto;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;background:linear-gradient(transparent 60%,rgba(0,0,0,.5))}
+.ctl.on{opacity:1;visibility:visible}
+.ctl.on .big,.ctl.on .ctlbot{pointer-events:auto}
+.big{align-self:center;justify-self:center;width:72px;height:72px;border-radius:50%;color:#fff;font-size:26px;display:grid;place-items:center}
+.big,.sndhint{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(31,168,255,.4);box-shadow:0 0 24px -8px rgba(31,168,255,.6);background:rgba(18,20,26,.5)}
+.sndhint{position:absolute;left:12px;top:12px;z-index:7;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;color:#fff;font-weight:600}
+.ctlbot{display:none;padding:0 16px 10px}
+.ctlbot .row{justify-content:center;flex-wrap:wrap;margin:4px 0 0}
+.ctlbot button{min-height:40px;padding:0 14px;border-radius:12px;background:rgba(18,20,26,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);color:#fff;font-weight:600;font-size:14px}
+/* Full screen: only the video. In portrait (phone rotation lock on) the stage is turned 90° so you hold the phone sideways. */
+.full .ptop,.full .bar,.full .hint,.full .seekrow{display:none}
+.full .ctlbot{display:block}
+.full .stage{position:fixed;left:0;top:0;width:100vw;height:100dvh}
+.full .box{width:min(100vw,calc(100dvh*16/9))}
+@media (orientation:portrait){
+  .full .stage{width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
+  .full .box{width:min(100dvh,calc(100vw*16/9))}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-
-<style>
-header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-.top{display:flex;align-items:center;gap:12px;padding:14px 16px 8px}
-.logo{flex:1;margin:0;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}   /* no visible logo; name kept for screen readers, element pushes the buttons right */
-.icon{width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:var(--card)}
-.icon svg{width:22px;height:22px}
-.tabs{display:flex;gap:8px;padding:4px 16px 12px;overflow-x:auto}
-.tab{flex:none;min-height:40px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--dim);font-weight:600}
-.tab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-</style>
 <header>
   <div class="top">
     <h1 class="logo">Clean Sheet</h1>
@@ -49,264 +176,92 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92
   </div>
   <div class="tabs" id="tabs"></div>
 </header>
-
-<style>
-main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
-.note{font-size:14px;color:var(--dim);padding:10px 14px;border:1px dashed var(--line);border-radius:12px;margin:8px 0 4px}
-.note b{color:var(--hi)}
-.day{font:600 13px/1 Barlow,sans-serif;color:var(--dim);margin:28px 4px 12px}
-#feed>.day:first-child{margin-top:14px}
-.fx{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;margin-bottom:16px;position:relative;overflow:hidden}
-.fx::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--pitch))}
-.fx.seen{opacity:.55}
-.match{display:grid;gap:10px}
-.side{display:grid;grid-template-columns:36px minmax(0,1fr) 40px;gap:12px;align-items:center}
-.nm{font:800 clamp(21px,5.6vw,26px)/1.05 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.01em}
-.nm.unk{color:var(--dim)}
-.lg{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;overflow:hidden}
-.lg img{width:32px;height:32px;object-fit:contain}
-.lg.mono{background:var(--mc,#2a3442);font:800 13px/1 'Barlow Condensed',sans-serif;color:#fff;letter-spacing:.02em}
-.lg.flag img{width:36px;height:36px;object-fit:cover;border-radius:50%}
-.sc{height:34px;border-radius:6px;background:#05080b;border:1px solid var(--line);display:grid;place-items:center;font:800 16px/1 'Barlow Condensed',sans-serif;color:#3a4656}
-.fx.seen .sc{color:var(--pitch)}
-.meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:4px 10px}
-.meta .tag{color:var(--ink);font-weight:600}
-.wch{background:var(--pitch);color:#fff;font-weight:600;padding:0 8px;border-radius:999px}
-.reveal{grid-column:1/-1;justify-self:start;font-size:13px;color:var(--dim);min-height:32px;padding:0;text-decoration:underline dotted}
-.empty{text-align:center;color:var(--dim);padding:48px 12px}
-/* each card sits in a wrapper so the hide button can sit beside (not inside) the card's own button */
-.card{position:relative;margin-bottom:16px}
-.card .fx{margin-bottom:0}
-.card .meta{padding-right:48px}
-.hide{position:absolute;right:8px;top:5px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--dim);font-size:18px;line-height:1}
-.hide:hover,.hide:focus-visible{color:var(--ink);background:rgba(255,255,255,.08)}
-.hidnote{text-align:center;color:var(--dim);font-size:14px;margin:18px 0 0}
-.hidnote button{color:var(--hi);text-decoration:underline;min-height:44px;padding:0 6px}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:14px;background:#1d2530;border:1px solid var(--line);border-radius:14px;padding:6px 8px 6px 16px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:15px;white-space:nowrap}
-.toast[hidden]{display:none}
-.toast button{min-height:40px;padding:0 12px;border-radius:10px;color:var(--hi);font-weight:600}
-.err{color:#ff8a8a;font-size:14px;margin:6px 2px}
-</style>
 <main>
-  <div id="banner"></div>
-  <div id="feed"><p class="empty">Loading…</p></div>
+  <div id="banner" role="status"></div>
+  <div id="feed"><p class="empty">Checking the fixtures…</p></div>
 </main>
-<div class="toast" id="toast" role="status" hidden><span id="toastMsg">Match hidden</span><button id="undo">Undo</button></div>
+<div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button id="toastBtn"></button></div>
 
-<style>
-.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
-.sheet.on{display:flex}
-.panel{background:var(--bg);width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;border:1px solid var(--line);padding:20px 16px calc(24px + env(safe-area-inset-bottom))}
-.panel h2{font:800 30px/1.05 'Barlow Condensed',sans-serif;margin:0 0 4px}
-.panel h3{font:600 15px/1.2 Barlow,system-ui,sans-serif;margin:22px 0 8px;color:var(--dim)}
-.panel p{font-size:14px;color:var(--dim);margin:4px 0 10px}
-.panel a{color:var(--hi)}
-.field{width:100%;min-height:48px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
-.row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.row .field{flex:1}
-.btn{min-height:48px;padding:0 18px;border-radius:12px;background:var(--hi);color:var(--bg);font-weight:600}
-.btn.ghost{background:var(--card);color:var(--ink)}
-.chan{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card);border-radius:12px;margin-bottom:6px}
-.chan b{flex:1;font-weight:600;overflow-wrap:anywhere}
-.chan small{color:var(--dim)}
-.x{width:44px;height:44px;border-radius:10px;color:var(--dim);font-size:22px}
-.chk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;font-size:15px}
-.chk input{width:22px;height:22px;accent-color:var(--hi);flex:none;margin-top:2px}
-.presets{display:flex;flex-wrap:wrap;gap:6px}
-.presets button{min-height:40px;padding:0 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px}
-</style>
 <div class="sheet" id="set" role="dialog" aria-modal="true" aria-labelledby="setT">
   <div class="panel">
-    <div class="row"><h2 id="setT" style="flex:1">Settings</h2><button class="x" id="closeSet" aria-label="Close">×</button></div>
-    <h3>YouTube API key</h3>
-    <p>A key is built in, so you can leave this as it is. To use your own instead, paste it here (leave it empty to go back to the built-in one).</p>
-    <input class="field" id="key" type="password" autocomplete="off" placeholder="AIza…">
+    <div class="row"><h2 id="setT">Settings</h2><button class="x" id="closeSet" aria-label="Close">×</button></div>
+    <h3>Options</h3>
+    <label class="chk"><input type="checkbox" id="myTeams"><span>My teams only<small>LaLiga: Real Madrid, Barcelona. Bundesliga: Bayern, Dortmund. Serie A: AC Milan, Inter, Juventus, Como, Napoli. Other leagues show every match.</small></span></label>
+    <label class="chk"><input type="checkbox" id="onlyMatches"><span>Match highlights only<small>Hides Shorts, previews, press conferences, interviews and anything I can't identify as a match.</small></span></label>
+    <label class="chk"><input type="checkbox" id="hideEnd"><span>Stop 15 seconds before the end<small>YouTube's end cards can show other results.</small></span></label>
+    <label class="chk"><input type="checkbox" id="soundOn"><span>Start videos with sound</span></label>
+    <label class="chk"><input type="checkbox" id="showTime"><span>Show elapsed time while playing<small>The length can hint at extra time.</small></span></label>
     <h3>Channels</h3>
     <div id="chans"></div>
     <div class="row">
-      <input class="field" id="handle" placeholder="@channelhandle" autocapitalize="off">
-      <select class="field" id="sport" style="flex:0 0 112px"><option>Soccer</option><option>Cricket</option></select>
+      <input class="field" id="handle" placeholder="@channelhandle" aria-label="Channel handle" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+      <select class="field" id="sport" aria-label="Sport"><option>Soccer</option><option>Cricket</option></select>
     </div>
-    <button class="btn ghost" id="addChan" style="width:100%">Add channel</button>
-    <p style="margin-top:12px">Quick add (if a handle is wrong you'll see an error, so just remove it):</p>
+    <button class="btn ghost wide" id="addChan">Add channel</button>
+    <p style="margin-top:12px">Quick add</p>
     <div class="presets" id="presets"></div>
-    <h3>Options</h3>
-    <label class="chk"><input type="checkbox" id="myTeams"> My teams only in LaLiga (Real Madrid, Barcelona), Bundesliga (Bayern, Dortmund) and Serie A (AC Milan, Inter, Juventus, Como, Napoli). Other leagues show every match.</label>
-    <label class="chk"><input type="checkbox" id="onlyMatches"> Match highlights only (hides Shorts, previews, press conferences, interviews and anything I can't identify as a match)</label>
-    <label class="chk"><input type="checkbox" id="hideEnd"> Black out the last 15 seconds (YouTube end-screen cards show other results)</label>
-    <label class="chk"><input type="checkbox" id="soundOn"> Start videos with sound</label>
-    <label class="chk"><input type="checkbox" id="showTime"> Show elapsed time while playing (length can hint at extra time)</label>
-    <button class="btn" id="save" style="width:100%;margin-top:16px">Save &amp; refresh</button>
+    <details><summary>YouTube API key</summary>
+      <p>A key is built in, so you can leave this as it is. To use your own instead, paste it here (leave it empty to go back to the built-in one).</p>
+      <input class="field" id="key" type="password" autocomplete="off" placeholder="AIza…" aria-label="YouTube API key">
+    </details>
+    <div class="save"><button class="btn wide" id="save">Save</button></div>
   </div>
 </div>
 
-<style>
-.player{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column}
-.player.on{display:flex}
-.stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;container-type:size}
-.box{position:relative;width:min(100vw,calc((100dvh - 120px)*16/9));aspect-ratio:16/9;overflow:hidden}
-/* size the video to the space actually left after the title row and controls, so they never fall off the bottom (desktop windows) */
-@supports (width:1cqw){.box{width:min(100cqw,calc(100cqh*16/9))}}
-.box iframe,#yt{position:absolute;left:0;width:100%;border:0;--k:max(24%,72px);top:calc(-1*var(--k));height:calc(100% + 2*var(--k))}
-/* The YouTube player is made taller than the video. YouTube centres the video and draws its title, logo and
-   pause suggestions in the empty bands above and below, which sit outside the box and are clipped away. */
-.tap{position:absolute;inset:0;z-index:3;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-.rip{position:absolute;top:50%;transform:translateY(-50%);padding:10px 16px;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;font:800 22px/1 'Barlow Condensed',sans-serif;opacity:0;transition:opacity .2s;pointer-events:none}
-.rip.l{left:12%}.rip.r{right:12%}.rip.on{opacity:1}
-.cover{position:absolute;inset:0;z-index:6;background:#000;display:grid;place-items:center;text-align:center;padding:16px}
-.cover[hidden]{display:none}
-.cover b{display:block;font:800 26px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px}
-.cover span{display:block;color:var(--dim);font-size:14px;margin-bottom:16px}
-.bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 12px calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
-.bar button{min-width:52px;height:52px;border-radius:14px;background:#1a2029;font-weight:600;padding:0 12px}
-.bar .main{background:var(--hi);color:#000;min-width:72px}
-.bar #wt[aria-pressed=true]{background:var(--pitch);color:#fff}
-.hint{text-align:center;color:var(--dim);font-size:13px;margin:0;padding:0 12px}
-.ptop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
-/* Full-screen mode: only the video. In portrait (phone rotation lock on) the whole stage is turned 90° so you hold the phone sideways. */
-.player.full .ptop,.player.full .bar,.player.full .hint,.player.full .seekrow{display:none}
-.seekrow{padding:10px 16px 0}
-.seek{display:block;width:100%;height:44px;margin:0;accent-color:var(--hi);background:transparent;cursor:pointer;touch-action:none}
-.player.full .stage{position:fixed;left:0;top:0;width:100vw;height:100dvh}
-.player.full .box{width:min(100vw,calc(100dvh*16/9))}
-@media (orientation:portrait){
-  .player.full .stage{width:100dvh;height:100vw;transform-origin:top left;transform:rotate(90deg) translateY(-100%)}
-  .player.full .box{width:min(100dvh,calc(100vw*16/9))}
-}
-/* tap the video: see-through controls appear for 3 s (they stay while paused); nothing is blacked out */
-.ctl{position:absolute;inset:0;z-index:5;display:grid;grid-template-rows:1fr auto;pointer-events:none;opacity:0;transition:opacity .2s;background:linear-gradient(transparent 60%,rgba(0,0,0,.5))}
-.ctl.on{opacity:1}
-.ctl.on .big,.ctl.on .ctlbot{pointer-events:auto}
-.sndhint{position:absolute;left:12px;top:12px;z-index:7;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;background:rgba(18,20,26,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:600}
-.sndhint[hidden]{display:none}
-.big{align-self:center;justify-self:center;width:72px;height:72px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:26px;display:grid;place-items:center}
-.ctlbot{display:none;padding:0 16px 10px}
-.player.full .ctlbot{display:block}
-.ctlbot .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}
-.ctlbot button{min-height:40px;padding:0 14px;border-radius:12px;background:rgba(26,32,41,.8);color:#fff;font-weight:600;font-size:14px}
-.ptop b{flex:1;font:800 20px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#clock{color:var(--dim);font-variant-numeric:tabular-nums;min-width:52px;text-align:center}
-</style>
-<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Player">
+<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Player" tabindex="-1">
   <div class="ptop"><b id="pTitle"></b><button class="x" id="closeP" aria-label="Close player">×</button></div>
   <div class="stage"><div class="box">
     <div id="yt"></div>
     <div class="tap" id="tap"><span class="rip l" id="ripL"></span><span class="rip r" id="ripR"></span></div>
     <button class="sndhint" id="sndHint" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>Tap for sound</button>
     <div class="ctl" id="ctl"><button class="big" id="big" aria-label="Pause">❚❚</button><div class="ctlbot"><input type="range" class="seek" id="cSeek" min="0" max="1000" step="1" value="0" aria-label="Seek"><div class="row"><button id="cSnd">Sound off</button><button id="cExit">Exit full screen</button></div></div></div>
-    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn">Play</button></div></div>
+    <div class="cover" id="cover"><div><b id="cTitle"></b><span id="cMsg">Loading…</span><button class="btn" id="cBtn" hidden>Play</button></div></div>
   </div></div>
   <div class="seekrow"><input type="range" class="seek" id="seek" min="0" max="1000" step="1" value="0" aria-label="Seek"></div>
   <div class="bar">
     <button id="back" aria-label="Back 10 seconds">−10</button>
     <button id="pp" class="main" aria-label="Play or pause">❚❚</button>
     <button id="fwd" aria-label="Forward 10 seconds">+10</button>
-    <button id="snd" aria-label="Sound">Sound off</button>
-    <button id="fs" aria-label="Full screen">Full screen</button>
+    <button id="snd">Sound off</button>
+    <button id="fs">Full screen</button>
     <button id="wt" aria-pressed="false">Mark watched</button>
     <span id="clock" hidden>0:00</span>
   </div>
   <p class="hint" id="hint">Tap for controls · double-tap left or right to skip 5 s · turn your phone sideways for full screen</p>
 </div>
 
-<style>
-/* ===== Dark glass theme: one block, delete it to return to the plain look =====
-   near-black page with a faint cool light from above; frosted header, panels and controls;
-   smoke-glass cards with a thin bright edge; yellow kept as the single accent */
-:root{--bg:#050608;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.09);--dim:rgba(235,240,245,.55)}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(100vmax 55vmax at 50% -12%,rgba(150,170,205,.14),transparent 62%),radial-gradient(60vmax 50vmax at 105% 105%,rgba(110,120,150,.08),transparent 60%)}
-header{background:rgba(8,9,12,.55);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);border-bottom:1px solid rgba(255,255,255,.06)}
-.icon{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);border-radius:14px}
-.tab{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);color:rgba(235,240,245,.72)}
-.tab[aria-pressed=true]{background:#f2f4f7;color:#07080a;border-color:transparent}
-.tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.nb{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--hi);color:#111;font-size:12px;font-weight:700;display:inline-grid;place-items:center}
-.newc{background:var(--hi);color:#111;font-weight:700;padding:0 8px;border-radius:999px}
-.day{color:rgba(235,240,245,.45);letter-spacing:.02em}
-.fx{background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.028));border:1px solid rgba(255,255,255,.085);border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 32px -14px rgba(0,0,0,.85);transition:border-color .2s,transform .1s}
-.fx::before{content:none}
-.fx:hover{border-color:rgba(255,255,255,.16)}
-.fx:active{transform:scale(.995)}
-.sc{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.07);border-radius:9px;color:rgba(255,255,255,.28);box-shadow:inset 0 1px 4px rgba(0,0,0,.6)}
-.fx.seen .sc{color:#7ee2a8}
-.meta{color:rgba(235,240,245,.5);min-height:22px;align-items:center}
-.meta .tag{font-weight:500;color:rgba(255,255,255,.88);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.07);padding:0 8px;border-radius:999px}
-.wch{background:rgba(52,211,153,.14);color:#7ee2a8;border:1px solid rgba(52,211,153,.28);font-weight:500}
-.hide{width:34px;height:34px;border-radius:50%;font-size:14px;color:rgba(235,240,245,.45);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
-.hide:hover,.hide:focus-visible{color:#fff;background:rgba(255,255,255,.1)}
-/* phones: press and hold a card to hide it, so no ✕ there */
-@media (pointer:coarse){.hide{display:none}.card .meta{padding-right:0}}
-.fx{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-.fx.pressing{transform:scale(.97);opacity:.7;transition:transform .43s ease .12s,opacity .43s ease .12s}   /* starts after .12 s so quick taps don't flinch */
-.card.gone{opacity:0;transform:scale(.96);transition:opacity .18s,transform .18s}
-.lg.mono{box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.hidnote button{color:rgba(235,240,245,.85)}
-.note{border-color:rgba(255,255,255,.12)}
-.sheet{background:rgba(0,0,0,.45)}
-.panel{background:rgba(16,18,24,.72);-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
-.field{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09)}
-.chan{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07)}
-.presets button,.btn.ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09)}
-.toast{background:rgba(22,25,32,.72);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1)}
-.bar button{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08)}
-.bar .main{border-color:transparent}
-.big{background:rgba(18,20,26,.42);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.16)}
-.ctlbot button{background:rgba(18,20,26,.5);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12)}
-</style>
-<style>
-/* ===== Electric look: electric green + blue on dark glass. Layered on the dark glass block; delete it to go back ===== */
-:root{--bg:#04070a;--hi:#19f5b5;--hi2:#1fa8ff;--grad:linear-gradient(120deg,#19f5b5,#1fa8ff)}
-body::before{background:
-  radial-gradient(70vmax 45vmax at 0% -5%,rgba(25,245,181,.17),transparent 60%),
-  radial-gradient(70vmax 50vmax at 100% 0%,rgba(31,120,255,.20),transparent 62%),
-  radial-gradient(60vmax 40vmax at 50% 110%,rgba(0,190,255,.09),transparent 60%)}
-:focus-visible{outline-color:var(--hi2)}
-header{box-shadow:0 1px 0 rgba(31,168,255,.16)}
-.icon{border-color:rgba(31,168,255,.22)}
-.tab:hover{border-color:rgba(31,168,255,.35)}
-.tab[aria-pressed=true]{background:var(--grad);color:#031015}
-.nb{background:var(--grad);color:#031015}
-.tab[aria-pressed=true] .nb{background:#031015;color:var(--hi)}
-/* cards: dark glass face, green-to-blue edge, faint blue glow */
-.fx{border:1px solid transparent;
-  background:linear-gradient(180deg,rgba(16,24,31,.94),rgba(8,13,18,.94)) padding-box,
-             linear-gradient(135deg,rgba(25,245,181,.55),rgba(31,168,255,.10) 45%,rgba(31,168,255,.45)) border-box;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 34px -18px rgba(0,0,0,.9),0 0 28px -16px rgba(31,168,255,.6)}
-.fx:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 34px -18px rgba(0,0,0,.9),0 0 30px -10px rgba(25,245,181,.55)}
-.sc{color:rgba(31,168,255,.5);border-color:rgba(31,168,255,.16)}
-.fx.seen .sc{color:var(--hi)}
-.meta .tag{color:#d6f3ff;border-color:rgba(31,168,255,.22);background:rgba(31,168,255,.08)}
-.newc{background:var(--grad);color:#031015}
-.wch{background:rgba(25,245,181,.12);color:var(--hi);border-color:rgba(25,245,181,.3)}
-.lg.mono{box-shadow:inset 0 0 0 1px rgba(31,168,255,.3)}
-.btn{background:var(--grad);color:#031015}
-.bar .main{background:var(--grad);color:#031015}
-.big,.sndhint{border-color:rgba(31,168,255,.4);box-shadow:0 0 24px -8px rgba(31,168,255,.6)}
-.panel{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 -10px 40px -20px rgba(31,168,255,.5)}
-</style>
 <script>
 {
 /* ---------- storage ---------- */
 const LS={get(k,d){try{const v=localStorage.getItem('cs_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cs_'+k,JSON.stringify(v))}catch(e){}}};
-const DEFAULT_KEY='AIzaSyDmEt0B3XFnOw-XtqeGPd_Q-JH9tW9l7Jc';
-const BUILTIN=[{h:'@fuboTVOfficial',s:'Soccer',need:2},{h:'@DAZNFootball',s:'Soccer',need:1}];
-/* channels whose match highlights don't say "highlights": accept two teams + a minimum length instead */
-const CH_RULE={'@cricketcomau':{free:240}};
-if(!LS.get('mig4',false)){   /* one-time: switch to the built-in key and add the built-in channels */
-  LS.set('key',DEFAULT_KEY);
-  const ch=LS.get('chans',null);
-  if(ch){for(const b of [...BUILTIN].reverse()){const e=ch.find(c=>c.h.toLowerCase()===b.h.toLowerCase());e?e.need=b.need:ch.unshift({...b})}LS.set('chans',ch)}
-  LS.set('mig4',true);
-}
-if(!LS.get('mig8',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.toLowerCase()==='@seriea')){ch.push({h:'@seriea',s:'Soccer'});LS.set('chans',ch)}LS.set('mig8',true)}
-if(!LS.get('mig7',false)){const ch=LS.get('chans',null);if(ch&&!ch.some(c=>c.h.toLowerCase()==='@cricketcomau')){ch.push({h:'@cricketcomau',s:'Cricket'});LS.set('chans',ch)}LS.set('mig7',true)}
-const PRESETS=[['@fuboTVOfficial','Soccer',2],['@DAZNFootball','Soccer',1],['@premierleague','Soccer'],['@ChampionsLeague','Soccer'],['@LaLiga','Soccer'],['@seriea','Soccer'],['@bundesliga','Soccer'],['@ICC','Cricket'],['@SkyCricket','Cricket'],['@englandcricket','Cricket'],['@cricketcomau','Cricket']];
-let S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',[...BUILTIN.map(b=>({...b})),{h:'@seriea',s:'Soccer'},{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}]),onlyMatches:LS.get('onlyMatches',true),hideEnd:LS.get('hideEnd',true),showTime:LS.get('showTime',false),soundOn:LS.get('soundOn',true),myTeams:LS.get('myTeams',true)};
-let seen=new Set(LS.get('seen',[])),revealed=new Set(LS.get('revealed',[])),hidden=new Set(LS.get('hidden',[]));
-const saveHidden=()=>LS.set('hidden',[...hidden].slice(-1000));
-let tab=LS.get('tab','All'),items=[],errors=[];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAY=864e5,MAX_AGE=7*DAY,NEW_FOR=DAY;
+
+/* ---------- settings ---------- */
+const DEFAULT_KEY='AIzaSyDmEt0B3XFnOw-XtqeGPd_Q-JH9tW9l7Jc';
+/* need = how many of the two teams must be clubs we know (these channels don't say "highlights") */
+const DEFAULT_CHANS=[{h:'@fuboTVOfficial',s:'Soccer',need:2},{h:'@DAZNFootball',s:'Soccer',need:1},{h:'@seriea',s:'Soccer'},{h:'@ICC',s:'Cricket'},{h:'@cricketcomau',s:'Cricket'}];
+const PRESETS=[...DEFAULT_CHANS,...['@premierleague','@ChampionsLeague','@LaLiga','@bundesliga'].map(h=>({h,s:'Soccer'})),...['@SkyCricket','@englandcricket'].map(h=>({h,s:'Cricket'}))];
+const CH_RULE={'@cricketcomau':{free:240}};   /* titles never say "highlights": accept two teams + a minimum length instead */
+/* one-time additions for devices that saved their channel list before these existed */
+(()=>{
+  const ch=LS.get('chans',null),has=h=>ch.find(c=>c.h.toLowerCase()===h.toLowerCase());let changed=false;
+  const once=(k,fn)=>{if(LS.get(k,false))return;if(ch){fn();changed=true}LS.set(k,true)};
+  once('mig4',()=>{for(const b of [DEFAULT_CHANS[1],DEFAULT_CHANS[0]]){const e=has(b.h);e?e.need=b.need:ch.unshift({...b})}LS.set('key',DEFAULT_KEY)});
+  once('mig8',()=>{if(!has('@seriea'))ch.push({...DEFAULT_CHANS[2]})});
+  once('mig7',()=>{if(!has('@cricketcomau'))ch.push({...DEFAULT_CHANS[4]})});
+  if(changed)LS.set('chans',ch);
+})();
+const OPTS={onlyMatches:true,hideEnd:true,showTime:false,soundOn:true,myTeams:true};
+const S={key:LS.get('key','')||DEFAULT_KEY,chans:LS.get('chans',DEFAULT_CHANS)};
+for(const k in OPTS)S[k]=LS.get(k,OPTS[k]);
+
+/* ---------- what you've done with each video (sets of video ids; oldest dropped first) ---------- */
+const idSet=(k,max)=>{const s=new Set(LS.get(k,[]));s.save=()=>LS.set(k,[...s].slice(-max));return s};
+const seen=idSet('seen',500),hidden=idSet('hidden',1000),opened=idSet('opened',1000),revealed=idSet('revealed',200);
+let pos=LS.get('pos',{});   /* where you stopped, in seconds */
+let tab=LS.get('tab','All'),items=[],errors=[];
 
 /* ---------- title cleaner (the spoiler shield) ---------- */
 const SPOIL=/\b(beat|beats|beaten|thrash\w*|stun\w*|wins?|won|winner|victory|defeat\w*|draws?|drew|held|holds?|comeback|rout\w*|hammer\w*|edges?|edged|sinks?|sank|crush\w*|hat-?trick|brace|late|dramatic|thrill\w*|upset|shock\w*|clinch\w*|seal\w*|knocks?|through|eliminat\w*|surviv\w*|collaps\w*|centur\w*|ton|hundred|fifer|five-?for|wickets?|runs?|chas\w*|record|scores?|scored|unbeaten|double|treble|stoppage|penalt\w*|pens|own goal|stunner|screamer|cruis\w*|romp\w*|demolish\w*|destroy\w*|dominat\w*|rescue\w*|snatch\w*|secure\w*|reach\w*|into|out|level|lead|leads)\b/i;
@@ -359,81 +314,6 @@ function clean(title){
   if(/extended|maxi sintesi/i.test(t))tags.push('Extended');   /* tells the long cut from the normal one */
   return a&&b&&a.toLowerCase()!==b.toLowerCase()?{a,b,tags}:{a:null,b:null,tags};
 }
-window.__clean=clean;
-
-/* ---------- YouTube data ---------- */
-async function api(path,p){
-  const u=new URL('https://www.googleapis.com/youtube/v3/'+path);for(const k in p)u.searchParams.set(k,p[k]);u.searchParams.set('key',S.key);
-  const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);return j;
-}
-async function uploadsFor(h){
-  const cache=LS.get('up',{});if(cache[h])return cache[h];
-  const j=await api('channels',{part:'contentDetails,snippet',forHandle:h});
-  if(!j.items?.length)throw new Error('channel not found');
-  const v={pl:j.items[0].contentDetails.relatedPlaylists.uploads,name:j.items[0].snippet.title};cache[h]=v;LS.set('up',cache);return v;
-}
-async function load(){
-  errors=[];
-  if(!S.key){items=DEMO.map(x=>({...x,...clean(x.title),demo:1,lg:x.sport==='Cricket'?'Cricket':'Football'}));render();return}
-  $('feed').innerHTML='<p class="empty">Checking the fixtures…</p>';
-  const res=await Promise.all(S.chans.map(async c=>{
-    try{const u=await uploadsFor(c.h);const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50});
-      const vids=j.items.filter(i=>i.snippet.resourceId?.videoId&&!/^(private|deleted) video$/i.test(i.snippet.title)).map(i=>({id:i.snippet.resourceId.videoId,title:i.snippet.title,at:i.snippet.publishedAt,ch:u.name,h:c.h.toLowerCase(),sport:c.s,need:c.need||0,free:CH_RULE[c.h.toLowerCase()]?.free||0,dur:-1}));
-      const recent=vids.filter(v=>Date.now()-Date.parse(v.at)<=MAX_AGE);vids.length=0;vids.push(...recent);   /* nothing older than 7 days */
-      if(vids.length)try{const d=await api('videos',{part:'contentDetails',id:vids.map(v=>v.id).join(','),maxResults:50});const m={};for(const v of d.items)m[v.id]=secs(v.contentDetails.duration);for(const v of vids)v.dur=m[v.id]??-1}catch(e){}
-      return vids;
-    }catch(e){errors.push(c.h+': '+e.message);return[]}
-  }));
-  items=oneCut(decorate(res.flat().map(x=>({...x,...clean(x.title)})).sort((p,q)=>q.at.localeCompare(p.at))));
-  render();
-}
-/* ---------- leagues (tabs) and "New" ---------- */
-const MAX_AGE=7*864e5,NEW_FOR=864e5;
-const LEAGUES=['Premier League','Champions League','Europa League','Conference League','Serie A','LaLiga','Bundesliga','Ligue 1','FA Cup','League Cup','World Cup','Football','Cricket','BBL','IPL','The Hundred'];
-/* a channel's usual competition, for titles that don't name one */
-const CH_LEAGUE={'@fubotvofficial':'Premier League','@premierleague':'Premier League','@daznfootball':'Champions League','@championsleague':'Champions League','@seriea':'Serie A','@laliga':'LaLiga','@bundesliga':'Bundesliga'};
-function leagueOf(x){
-  if(x.sport==='Cricket')return x.tags.find(t=>t==='BBL'||t==='IPL'||t==='The Hundred')||'Cricket';
-  if(x.tags.includes('Coppa Italia')||x.tags.includes('Supercoppa'))return 'Serie A';   /* Italian cups sit in the Serie A tab */
-  return x.tags.find(t=>LEAGUES.includes(t))||CH_LEAGUE[x.h]||'Football';
-}
-let opened=new Set(LS.get('opened',[]));
-function decorate(list){
-  const first=LS.get('first',null),f=first||{},now=Date.now(),ids=new Set(list.map(x=>x.id));
-  /* first time ever: everything already here counts as old, so the list doesn't all light up */
-  for(const x of list)if(!(x.id in f))f[x.id]=first?now:0;
-  for(const id in f)if(!ids.has(id)&&now-f[id]>10*864e5)delete f[id];
-  LS.set('first',f);
-  for(const x of list){x.lg=leagueOf(x);x.fresh=f[x.id]>0&&now-f[x.id]<NEW_FOR}
-  return list;
-}
-/* Serie A posts a short cut first and the extended one about two days later: keep one card per game, the extended
-   cut once it exists. It also posts an Italian copy of each ("Serie A ENILIVE", "maxi sintesi"), and DAZN covers the
-   same games. Order of choice: English, then extended, then the Serie A channel, then the longer one. Watched, hidden and opened marks move over to the cut that stays. */
-function oneCut(list){
-  const best=new Map(),drop=new Set(),rank=x=>(/enilive|maxi sintesi/i.test(x.title)?0:4)+(x.tags.includes('Extended')?2:0)+(x.h==='@seriea'?1:0);
-  const key=x=>[x.tags.find(t=>COMP.some(c=>c[0]===t))||x.lg,soccerId(x.a)||norm(x.a),soccerId(x.b)||norm(x.b)].join('|');
-  const mine=list.filter(x=>x.lg==='Serie A'&&isHL(x));
-  for(const x of mine){const k=key(x),c=best.get(k);if(!c||rank(x)>rank(c)||(rank(x)===rank(c)&&x.dur>c.dur))best.set(k,x)}
-  for(const x of mine){
-    const keep=best.get(key(x));if(keep===x)continue;
-    drop.add(x);for(const s of[seen,hidden,opened])if(s.delete(x.id))s.add(keep.id);
-  }
-  if(drop.size){LS.set('seen',[...seen].slice(-500));saveHidden();LS.set('opened',[...opened].slice(-1000))}
-  return list.filter(x=>!drop.has(x));
-}
-const isNew=x=>x.fresh&&!opened.has(x.id)&&!seen.has(x.id);
-
-const secs=iso=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
-const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condensed|match report|full match|mini.?match|\bhls?\b|\bday (?:\d|one|two|three|four|five)\b/i;
-const NOT=/primavera|cinematic|\bunder[- ]?(?:17|19|20|21|23)\b|\bu(?:17|19|20|21|23)\b|press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings|how the|unfolded|everything you need|the story|classic final|classic (?:match )?highlights|ultimate/i;   /* 'classic highlights' = Serie A reposting last season's meeting of the same two clubs */
-const longEnough=(x,sec)=>!(x.dur>=0)||x.dur>=sec;
-function isHL(x){
-  if(!x.a||NOT.test(x.title))return false;
-  if(x.need){const k=(soccerId(x.a)?1:0)+(soccerId(x.b)?1:0);return k>=x.need&&longEnough(x,120)}
-  if(x.free)return longEnough(x,x.free)&&(x.dur>=0);   /* needs a known length: clips are short */
-  return HL.test(x.title)&&longEnough(x,90);
-}
 
 /* ---------- team logos: built-in ESPN club badges for soccer, flags for national sides ---------- */
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/ø/g,'o').replace(/[.'’]/g,'').replace(/&/g,' and ').replace(/[^\p{L}\p{N}]+/gu,' ').replace(/\b(fc|afc|cf|sc|ac|ssc|the|women|w|u19|u21)\b/g,' ').replace(/\s+/g,' ').trim();
@@ -453,145 +333,356 @@ const TEAMS=[
 const IDX={};for(const[id,...ns]of TEAMS)for(const n of ns){const k=norm(n);if(k&&!(k in IDX))IDX[k]=id}
 const AMBIG=new Set(['paris']);   /* "Paris" alone could be PSG or Paris FC: show initials rather than guess */
 for(const k of AMBIG)delete IDX[k];
-const LOGO_URL=id=>'https://a.espncdn.com/i/teamlogos/soccer/500/'+id+'.png';
+
+/* ESPN's resizer sends a small badge instead of the 500 px original; if it fails we try the original, then initials */
+const LOGO=id=>`/i/teamlogos/soccer/500/${id}.png`;
+const DARK_CREST=new Set([111,367]);   /* Juventus and Spurs: single dark colour on transparent */
+const idMemo=new Map();
+function soccerId(name){
+  const n=norm(name);if(n in IDX)return IDX[n];if(n.length<4||AMBIG.has(n))return null;
+  if(!idMemo.has(n)){
+    const ids=new Set(Object.keys(IDX).filter(k=>k.startsWith(n+' ')||k.endsWith(' '+n)).map(k=>IDX[k]));
+    idMemo.set(n,ids.size===1?[...ids][0]:null);   /* only use a partial match when it points to exactly one club */
+  }
+  return idMemo.get(n);
+}
+const knownTeam=name=>!!(soccerId(name)||FLAGS[norm(name)]);
+function mono(name){
+  const w=name.split(/\s+/),t=w.length>1?w.slice(0,2).map(x=>x[0]).join(''):name.slice(0,3);let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;
+  return `<span class="lg mono" style="--mc:hsl(${h} 40% 30%)">${esc(t.toUpperCase())}</span>`;
+}
+function badge(name,sport){
+  const id=sport==='Cricket'?null:soccerId(name),flag=FLAGS[norm(name)];if(!id&&!flag)return mono(name);
+  const src=id?`https://a.espncdn.com/combiner/i?img=${LOGO(id)}&h=96&w=96`:`https://flagcdn.com/w80/${flag}.png`;
+  return `<span class="lg${id?DARK_CREST.has(id)?' dark':'':' flag'}" data-n="${esc(name)}"><img src="${esc(src)}"${id?` data-alt="https://a.espncdn.com${LOGO(id)}"`:''} alt="" width="32" height="32" decoding="async" referrerpolicy="no-referrer"></span>`;
+}
+document.addEventListener('error',e=>{
+  const im=e.target,sp=im.parentElement;if(im.tagName!=='IMG'||!sp?.classList.contains('lg'))return;
+  if(im.dataset.alt){im.src=im.dataset.alt;delete im.dataset.alt}else sp.outerHTML=mono(sp.dataset.n||'?');
+},true);
+
+/* ---------- which videos count ---------- */
+const secs=iso=>{const m=/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(iso||'')||[];return(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0)};
+const HL=/highlight|extended|recap|all goals|goals? (?:and|&) highlights|condensed|match report|full match|mini.?match|\bhls?\b|\bday (?:\d|one|two|three|four|five)\b/i;
+const NOT=/primavera|cinematic|\bunder[- ]?(?:17|19|20|21|23)\b|\bu(?:17|19|20|21|23)\b|press conference|presser|preview|interview|reaction|training|behind the scenes|podcast|mic'?d up|#shorts|\bshorts\b|unseen|tunnel|warm.?up|build.?up|live ?stream|watch.?along|predict|fantasy|\btop \d+|best of|every goal|season review|skills|tifo|vlog|trailer|explained|analysis|what we learned|ratings|how the|unfolded|everything you need|the story|classic final|classic (?:match )?highlights|ultimate/i;   /* 'classic highlights' = Serie A reposting last season's meeting of the same two clubs */
+const longEnough=(x,sec)=>!(x.dur>=0)||x.dur>=sec;
+function isHL(x){
+  if(!x.a||NOT.test(x.title))return false;
+  if(x.need)return !!soccerId(x.a)+!!soccerId(x.b)>=x.need&&longEnough(x,120);
+  if(x.free)return x.dur>=x.free;   /* needs a known length: clips are short */
+  return HL.test(x.title)&&longEnough(x,90);
+}
+const LEAGUES=['Premier League','Champions League','Europa League','Conference League','Serie A','LaLiga','Bundesliga','Ligue 1','FA Cup','League Cup','World Cup','Football','Cricket','BBL','IPL','The Hundred'];
+/* a channel's usual competition, for titles that don't name one */
+const CH_LEAGUE={'@fubotvofficial':'Premier League','@premierleague':'Premier League','@daznfootball':'Champions League','@championsleague':'Champions League','@seriea':'Serie A','@laliga':'LaLiga','@bundesliga':'Bundesliga'};
+function leagueOf(x){
+  if(x.sport==='Cricket')return x.tags.find(t=>t==='BBL'||t==='IPL'||t==='The Hundred')||'Cricket';
+  if(x.tags.includes('Coppa Italia')||x.tags.includes('Supercoppa'))return 'Serie A';   /* Italian cups sit in the Serie A tab */
+  return x.tags.find(t=>LEAGUES.includes(t))||CH_LEAGUE[x.h]||'Football';
+}
 /* My teams: in these leagues, show a match only if one of these clubs plays. Leagues not listed show everything. */
 const MY_TEAMS={LaLiga:[86,83],Bundesliga:[132,124],'Serie A':[103,110,111,2572,114]};   /* Real Madrid, Barcelona | Bayern, Dortmund | AC Milan, Inter, Juventus, Como, Napoli */
 function teamOK(x){
-  const ids=S.myTeams&&MY_TEAMS[x.lg];if(!ids)return true;
-  return ids.includes(soccerId(x.a))||ids.includes(soccerId(x.b));
+  const ids=S.myTeams&&MY_TEAMS[x.lg];
+  return !ids||ids.includes(soccerId(x.a||''))||ids.includes(soccerId(x.b||''));
 }
-function soccerId(name){
-  const n=norm(name);if(n in IDX)return IDX[n];if(n.length<4||AMBIG.has(n))return null;
-  const ids=new Set(Object.keys(IDX).filter(k=>k.startsWith(n+' ')||k.endsWith(' '+n)).map(k=>IDX[k]));
-  return ids.size===1?[...ids][0]:null;   /* only use a partial match when it points to exactly one club */
+/* One card per football match. The same game can arrive as a short cut, an extended cut two days later, an Italian
+   copy ("Serie A ENILIVE", "maxi sintesi") and again from another channel. Order of choice: English, then extended,
+   then the Serie A channel, then the longer one. The others stay in x.alts as a fallback if the first won't play.
+   Watched, hidden and opened marks move over to the cut that stays. */
+const rank=x=>(/enilive|maxi sintesi/i.test(x.title)?0:4)+(x.tags.includes('Extended')?2:0)+(x.h==='@seriea'?1:0);
+const WOMEN=/\bwomen|\bwsl\b|\buwcl\b|femminile|femenin|féminin|frauen/i;
+function oneCut(list){
+  const games=new Map(),drop=new Set();
+  for(const x of list)if(x.hl&&x.sport==='Soccer'){
+    const k=[x.tags.find(t=>COMP.some(c=>c[0]===t))||x.lg,WOMEN.test(x.title),soccerId(x.a)||norm(x.a),soccerId(x.b)||norm(x.b)].join('|');
+    games.has(k)?games.get(k).push(x):games.set(k,[x]);
+  }
+  for(const g of games.values()){
+    if(g.length<2)continue;
+    const [keep,...rest]=g.sort((p,q)=>rank(q)-rank(p)||q.dur-p.dur);keep.alts=rest.map(x=>x.id);
+    for(const x of rest){drop.add(x);for(const s of [seen,hidden,opened])if(s.delete(x.id))s.add(keep.id)}
+  }
+  if(drop.size)for(const s of [seen,hidden,opened])s.save();
+  return list.filter(x=>!drop.has(x));
 }
-function knownTeam(name){return !!(soccerId(name)||FLAGS[norm(name)])}
-function logoFor(name,sport){
-  const flag=FLAGS[norm(name)],F=flag&&{flag:'https://flagcdn.com/w80/'+flag+'.png'};
-  if(sport==='Cricket')return F||null;
-  const id=soccerId(name);return id?{img:LOGO_URL(id)}:F||null;
+
+/* ---------- YouTube data ----------
+   feed = what we last downloaded, kept on the device so the app opens with matches already on screen.
+   feed.c[handle] = {name, v:[{id,title,at,dur}]} covering the last 7 days. */
+let feed=LS.get('feed',null);const firstRun=!feed;feed=feed||{t:0,c:{}};
+async function api(path,p){
+  const u=new URL('https://www.googleapis.com/youtube/v3/'+path);for(const k in p)if(p[k])u.searchParams.set(k,p[k]);u.searchParams.set('key',S.key);
+  const r=await fetch(u),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error?.message||'error '+r.status);return j;
 }
-function mono(name){const w=name.split(/\s+/);const t=w.length>1?w.slice(0,2).map(x=>x[0]).join(''):name.slice(0,3);let h=0;for(const c of name)h=(h*31+c.charCodeAt(0))%360;return `<span class="lg mono" style="--mc:hsl(${h} 40% 30%)">${esc(t.toUpperCase())}</span>`}
-function badge(name,sport){const l=logoFor(name,sport);if(!l)return mono(name);const u=l.img||l.flag;return `<span class="lg${l.flag?' flag':''}" data-n="${esc(name)}"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`}
-document.addEventListener('error',e=>{const im=e.target;if(im.tagName==='IMG'&&im.parentElement?.classList.contains('lg')){const sp=im.parentElement;sp.outerHTML=mono(sp.dataset.n||'?')}},true);
+async function uploadsFor(h){
+  const hit=LS.get('up',{})[h];if(hit)return hit;
+  const j=await api('channels',{part:'contentDetails,snippet',forHandle:h,fields:'items(snippet/title,contentDetails/relatedPlaylists/uploads)'});
+  if(!j.items?.length)throw new Error('channel not found');
+  const v={pl:j.items[0].contentDetails.relatedPlaylists.uploads,name:j.items[0].snippet.title};
+  LS.set('up',{...LS.get('up',{}),[h]:v});return v;   /* re-read: channels load side by side */
+}
+async function fetchChannel(c){
+  const u=await uploadsFor(c.h),old=new Map((feed.c[c.h.toLowerCase()]?.v||[]).map(v=>[v.id,v])),cut=Date.now()-MAX_AGE,got=new Map();
+  let page='';
+  for(let n=0;n<5;n++){   /* busy channels post more than 50 videos a week */
+    const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50,pageToken:page,fields:'nextPageToken,items/snippet(title,publishedAt,resourceId/videoId)'});
+    let last=Infinity,joined=false;
+    for(const {snippet:s} of j.items||[]){
+      const id=s.resourceId?.videoId,t=Date.parse(s.publishedAt);if(!id)continue;
+      last=Math.min(last,t);if(old.has(id))joined=true;
+      if(t>=cut&&!/^(private|deleted) video$/i.test(s.title))got.set(id,{id,title:s.title,at:s.publishedAt,dur:old.get(id)?.dur??-1});
+    }
+    if(joined){for(const v of old.values())if(Date.parse(v.at)<last&&Date.parse(v.at)>=cut)got.set(v.id,v);break}   /* the rest is already on the device */
+    page=j.nextPageToken;if(!page||last<cut)break;
+  }
+  const v=[...got.values()],need=v.filter(x=>!(x.dur>0));
+  for(let i=0;i<need.length;i+=50)try{
+    const part=need.slice(i,i+50),d=await api('videos',{part:'contentDetails',id:part.map(x=>x.id).join(','),maxResults:50,fields:'items(id,contentDetails/duration)'}),m={};
+    for(const x of d.items||[])m[x.id]=secs(x.contentDetails?.duration);
+    for(const x of part)x.dur=m[x.id]??-1;
+  }catch(e){}
+  return {name:u.name,v};
+}
+const why=e=>{
+  if(e instanceof TypeError)return "Couldn't reach YouTube. Check your connection.";
+  const m=String(e.message).replace(/<[^>]*>/g,'');
+  return /quota/i.test(m)?'The YouTube key has used up its daily limit. It resets at midnight Pacific time.':/api key/i.test(m)?"The YouTube API key isn't working. Check it in settings.":'';
+};
+let busy=null;
+const load=manual=>busy||(busy=refresh(manual).finally(()=>{busy=null}));
+async function refresh(manual){
+  $('refresh').classList.add('busy');
+  const errs=new Set(),before=new Set(items.map(x=>x.id)),had=feed.t>0;let ok=0;
+  await Promise.all(S.chans.map(async c=>{
+    try{feed.c[c.h.toLowerCase()]=await fetchChannel(c);ok++}
+    catch(e){errs.add(why(e)||`${c.h}: ${e.message}`)}   /* keep showing what we had from this channel */
+  }));
+  const mine=new Set(S.chans.map(c=>c.h.toLowerCase()));for(const h in feed.c)if(!mine.has(h))delete feed.c[h];
+  if(ok){feed.t=Date.now();LS.set('feed',feed)}
+  errors=[...errs];build();render();$('refresh').classList.remove('busy');
+  if(manual&&!errs.size&&had){const n=shownNow().filter(x=>!before.has(x.id)).length;toast(n?`${n} new ${n===1?'match':'matches'}`:"You're up to date",'OK',null,2500)}
+}
+/* turn the downloaded videos into cards */
+function build(){
+  const cut=Date.now()-MAX_AGE,list=[];
+  for(const c of S.chans){
+    const h=c.h.toLowerCase(),f=feed.c[h];if(!f)continue;
+    for(const v of f.v){
+      if(Date.parse(v.at)<cut)continue;
+      const x={...v,ch:f.name,h,sport:c.s,need:c.need||0,free:CH_RULE[h]?.free||0,alts:[],...clean(v.title)};
+      x.lg=leagueOf(x);x.hl=isHL(x);list.push(x);
+    }
+  }
+  list.sort((p,q)=>q.at.localeCompare(p.at));
+  markNew(list);items=oneCut(list);
+}
+function markNew(list){
+  if(!list.length)return;
+  const first=LS.get('first',null),f=first||{},now=Date.now(),ids=new Set(list.map(x=>x.id));
+  /* first time ever: everything already here counts as old, so the list doesn't all light up */
+  for(const x of list)if(!(x.id in f))f[x.id]=first&&!(firstRun&&now-Date.parse(x.at)>DAY)?now:0;
+  for(const id in f)if(!ids.has(id)&&now-f[id]>10*DAY)delete f[id];
+  LS.set('first',f);
+  for(const x of list)x.fresh=f[x.id]>0&&now-f[x.id]<NEW_FOR;
+}
+const isNew=x=>x.fresh&&!opened.has(x.id)&&!seen.has(x.id);
 
 /* ---------- feed ---------- */
-const COL={Soccer:'#1f7a4d',Cricket:'#c9a227'};
-function dayLabel(iso){const d=new Date(iso),n=new Date();const k=x=>x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate();const y=new Date(n);y.setDate(n.getDate()-1);
-  return k(d)===k(n)?'Today':k(d)===k(y)?'Yesterday':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'})}
-function render(){
-  const pool=items.filter(x=>(!S.onlyMatches||isHL(x))&&teamOK(x)),present=new Set(pool.map(x=>x.lg));
-  const tabs=['All',...LEAGUES.filter(l=>present.has(l))];if(!tabs.includes(tab))tab='All';
-  const nNew=t=>pool.filter(x=>(t==='All'||x.lg===t)&&!hidden.has(x.id)&&isNew(x)).length;
-  $('tabs').innerHTML=tabs.map(t=>{const n=nNew(t);return `<button class="tab" data-t="${esc(t)}" aria-pressed="${t===tab}">${esc(t)}${n?`<span class="nb" aria-label="${n} new">${n}</span>`:''}</button>`}).join('');
-  $('banner').innerHTML=(!S.key?`<p class="note"><b>Demo mode.</b> These are sample titles to show how they get cleaned. Add your free YouTube API key in settings to load real highlights.</p>`:'')+errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
-  const shown=pool.filter(x=>tab==='All'||x.lg===tab);
-  const list=shown.filter(x=>!hidden.has(x.id)),nHid=shown.length-list.length;
-  const foot=nHid?`<p class="hidnote">${nHid} hidden ${nHid===1?'match':'matches'} · <button id="unhideAll">Show again</button></p>`:'';
-  if(!list.length){$('feed').innerHTML=`<p class="empty">${S.chans.length?'Nothing new here yet.':'Add a channel in settings to start.'}</p>`+foot;return}
-  let last='',h='';
-  for(const x of list){
-    const dl=dayLabel(x.at);if(dl!==last){h+=`<div class="day">${esc(dl)}</div>`;last=dl}
-    const rv=revealed.has(x.id);
-    const sn=seen.has(x.id),bx=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
-    const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(t)}</span>${bx}</span>`).join(''):`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${bx}</span>`;
-    h+=`<div class="card"><button class="fx${sn?' seen':''}" style="--c:${COL[x.sport]||'#1f7a4d'}" data-id="${esc(x.id)}" aria-label="${x.a?esc(x.a+' versus '+x.b):'Match video'}">
-      <span class="meta">${isNew(x)?'<span class="newc">New</span>':''}${sn?'<span class="wch">Watched</span>':''}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
-      <span class="match">${rows}</span>
-      ${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
-    </button><button class="hide" data-hide="${esc(x.id)}" aria-label="Hide ${x.a?esc(x.a+' versus '+x.b):'this match'}" title="Hide this match">✕</button></div>`;
-  }
-  $('feed').innerHTML=h+foot;
-  if(touch.matches&&!LS.get('tipHold',false)&&S.key){LS.set('tipHold',true);setTimeout(()=>toast('Tip: press and hold a match to hide it','OK'),600)}
+function dayLabel(iso){
+  const d=new Date(iso),n=new Date(),y=new Date();y.setDate(n.getDate()-1);
+  return d.toDateString()===n.toDateString()?'Today':d.toDateString()===y.toDateString()?'Yesterday':d.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
 }
-let rvArm=null;
-let toastT=null,lastHidden=null,suppressClick=false;
+const short=n=>{const s=n.replace(/\s+A?FC$/i,'');return AMBIG.has(norm(s))?n:s};   /* "Chelsea FC" → "Chelsea" (but not "Paris FC") */
+const title=x=>x.a?`${short(x.a)} vs ${short(x.b)}`:'Match video';
+const pool=()=>items.filter(x=>(!S.onlyMatches||x.hl)&&teamOK(x));
+const shownNow=()=>pool().filter(x=>!hidden.has(x.id));
+const put=(id,html)=>{const el=$(id);if(el._h!==html){el._h=html;el.innerHTML=html}};   /* touch the page only when something changed */
+function card(x){
+  const rv=revealed.has(x.id),sn=seen.has(x.id),label=esc(title(x)),box=`<span class="sc" aria-hidden="true">${sn?'✓':'–'}</span>`;
+  const rows=x.a?[x.a,x.b].map(t=>`<span class="side">${badge(t,x.sport)}<span class="nm">${esc(short(t))}</span>${box}</span>`).join('')
+    :`<span class="side">${mono('?')}<span class="nm${rv?'':' unk'}">${rv?esc(x.title):'Match video'}</span>${box}</span>`;
+  const state=sn?'<span class="wch">Watched</span>':pos[x.id]?'<span class="wch">Continue</span>':isNew(x)?'<span class="newc">New</span>':'';
+  return `<div class="card"><button class="fx${sn?' seen':''}" data-id="${esc(x.id)}">
+<span class="meta">${state}${x.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join('')}${x.tags.includes(x.ch)?'':`<span>${esc(x.ch)}</span>`}</span>
+<span class="match">${rows}</span>${!x.a&&!rv?`<span class="reveal" data-rv="${esc(x.id)}">Couldn't clean this title. Tap twice to reveal it.</span>`:''}
+</button><button class="hide" data-hide="${esc(x.id)}" aria-label="Hide ${label}" title="Hide this match">✕</button></div>`;
+}
+function render(){
+  const all=pool(),there=new Set(all.map(x=>x.lg)),tabs=['All',...LEAGUES.filter(l=>there.has(l))];if(!tabs.includes(tab)&&items.length)tab='All';
+  const inTab=t=>all.filter(x=>t==='All'||x.lg===t);
+  put('tabs',items.length?tabs.map(t=>{const n=inTab(t).filter(x=>!hidden.has(x.id)&&isNew(x)).length;return `<button class="tab" data-t="${esc(t)}" aria-pressed="${t===tab}">${esc(t)}${n?`<span class="nb" aria-label="${n} new">${n}</span>`:''}</button>`}).join(''):'');
+  put('banner',errors.map(e=>`<p class="err">${esc(e)}</p>`).join(''));
+  const here=inTab(tab),list=here.filter(x=>!hidden.has(x.id)),nHid=here.length-list.length;
+  let last='',h='';
+  for(const x of list){const d=dayLabel(x.at);if(d!==last){h+=`<h2 class="day">${esc(d)}</h2>`;last=d}h+=card(x)}
+  if(!list.length)h=`<p class="empty">${!S.chans.length?'Add a channel in settings to start.':busy&&!feed.t?'Checking the fixtures…':nHid?"That's everything. You've hidden the rest.":'No matches in the last 7 days.'}</p>`;
+  if(nHid)h+=`<p class="hidnote">${nHid} hidden ${nHid===1?'match':'matches'} · <button id="unhideAll">Show again</button></p>`;
+  put('feed',h);
+  if(touch.matches&&list.length&&!LS.get('tipHold',false)){LS.set('tipHold',true);setTimeout(()=>toast('Tip: press and hold a match to hide it','OK'),600)}
+}
+const touch=matchMedia('(pointer: coarse)'),landscape=matchMedia('(orientation: landscape)');
+let toastT=null,toastDo=null;
+function toast(msg,btn,act,ms=6000){
+  $('toastMsg').textContent=msg;$('toastBtn').textContent=btn;toastDo=act;$('toast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true},ms);
+}
+$('toastBtn').addEventListener('click',()=>{$('toast').hidden=true;clearTimeout(toastT);toastDo?.()});
 function hideMatch(id){
-  const card=document.querySelector(`.fx[data-id="${CSS.escape(id)}"]`)?.parentElement;
-  const done=()=>{hidden.add(id);saveHidden();lastHidden=id;render();toast('Match hidden')};
-  if(card){card.classList.add('gone');setTimeout(done,180)}else done();
+  const el=document.querySelector(`.fx[data-id="${CSS.escape(id)}"]`)?.parentElement;el?.classList.add('gone');
+  setTimeout(()=>{hidden.add(id);hidden.save();render();toast('Match hidden','Undo',()=>{hidden.delete(id);hidden.save();render()})},el?180:0);
 }
 /* press and hold a card (about half a second) to hide it; moving the finger (scrolling) cancels */
-let holdT=null,holdEl=null,holdX=0,holdY=0;
-const endHold=()=>{clearTimeout(holdT);holdT=null;holdEl?.classList.remove('pressing');holdEl=null};
+let holdT=null,holdEl=null,holdX=0,holdY=0,noClick=false,rvArm=null;
+const endHold=()=>{clearTimeout(holdT);holdEl?.classList.remove('pressing');holdEl=null};
 $('feed').addEventListener('pointerdown',e=>{
   const fx=e.target.closest('.fx');if(!fx||e.button>0)return;
   endHold();holdEl=fx;holdX=e.clientX;holdY=e.clientY;fx.classList.add('pressing');
-  holdT=setTimeout(()=>{const id=fx.dataset.id;endHold();suppressClick=true;setTimeout(()=>{suppressClick=false},700);navigator.vibrate?.(15);hideMatch(id)},550);
+  holdT=setTimeout(()=>{endHold();noClick=true;setTimeout(()=>{noClick=false},700);navigator.vibrate?.(15);hideMatch(fx.dataset.id)},550);
 });
-$('feed').addEventListener('pointermove',e=>{if(holdEl&&Math.hypot(e.clientX-holdX,e.clientY-holdY)>10)endHold()});
+$('feed').addEventListener('pointermove',e=>{if(holdEl&&Math.hypot(e.clientX-holdX,e.clientY-holdY)>10)endHold()},{passive:true});
 for(const ev of ['pointerup','pointercancel','pointerleave'])$('feed').addEventListener(ev,endHold);
 $('feed').addEventListener('contextmenu',e=>{if(e.target.closest('.fx'))e.preventDefault()});   /* no long-press menu */
-function toast(msg,btn){$('toastMsg').textContent=msg;$('undo').textContent=btn||'Undo';$('toast').hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{$('toast').hidden=true;lastHidden=null},6000)}
-$('undo').addEventListener('click',()=>{if($('undo').textContent!=='Undo'){$('toast').hidden=true;clearTimeout(toastT);return}if(lastHidden){hidden.delete(lastHidden);saveHidden();lastHidden=null;render()}$('toast').hidden=true;clearTimeout(toastT)});
 $('feed').addEventListener('click',e=>{
-  const hb=e.target.closest('[data-hide]');
-  if(hb){hideMatch(hb.dataset.hide);return}
-  if(suppressClick){suppressClick=false;return}   /* the click that ends a press-and-hold must not open the video */
-  if(e.target.closest('#unhideAll')){const ids=items.filter(x=>tab==='All'||x.lg===tab).map(x=>x.id);for(const id of ids)hidden.delete(id);saveHidden();render();return}
+  const hb=e.target.closest('[data-hide]');if(hb){hideMatch(hb.dataset.hide);return}
+  if(noClick){noClick=false;return}   /* the click that ends a press-and-hold must not open the video */
+  if(e.target.closest('#unhideAll')){for(const x of pool())if(tab==='All'||x.lg===tab)hidden.delete(x.id);hidden.save();render();return}
   const r=e.target.closest('[data-rv]');
-  if(r){e.stopPropagation();const id=r.dataset.rv;if(rvArm===id){revealed.add(id);LS.set('revealed',[...revealed]);render()}else{rvArm=id;r.textContent='Tap again to reveal the full title (may spoil it).'}return}
+  if(r){const id=r.dataset.rv;if(rvArm===id){revealed.add(id);revealed.save();render()}else{rvArm=id;r.textContent='Tap again to reveal the full title (may spoil it).'}return}
   const b=e.target.closest('.fx');if(b)openPlayer(items.find(x=>x.id===b.dataset.id));
 });
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b){tab=b.dataset.t;LS.set('tab',tab);render()}});
-$('refresh').addEventListener('click',()=>load());
+$('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('.tab');if(!b)return;
+  tab=b.dataset.t;LS.set('tab',tab);render();scrollTo(0,0);
+  $('tabs').querySelector('[aria-pressed=true]')?.scrollIntoView({inline:'center',block:'nearest'});
+});
+$('refresh').addEventListener('click',()=>load(true));
+/* coming back to the app: redraw (the day may have changed) and look for new matches if it's been a while */
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){savePos();return}
+  if(layer)return;build();render();if(Date.now()-feed.t>6e5)load();
+});
 
-/* ---------- settings ---------- */
-function drawChans(){
-  $('chans').innerHTML=S.chans.length?S.chans.map((c,i)=>`<div class="chan"><b>${esc(c.h)}</b><small>${esc(c.s)}</small><button class="x" data-del="${i}" aria-label="Remove ${esc(c.h)}">×</button></div>`).join(''):'<p>No channels yet.</p>';
-  $('presets').innerHTML=PRESETS.filter(([h])=>!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase())).map(([h,s,n])=>`<button data-h="${esc(h)}" data-s="${esc(s)}" data-n="${n||0}">+ ${esc(h)}</button>`).join('');
+/* ---------- screens on top of the feed: the phone's Back button or swipe closes them instead of leaving the app ---------- */
+let layer=null,skipPop=0,backTo=null;
+if(history.state?.cs)history.replaceState(null,'');
+function openLayer(name){
+  if(!layer)history.pushState({cs:name},'');
+  layer=name;backTo=document.activeElement?.dataset?.id||document.activeElement?.id;$('toast').hidden=true;
+  $(name).classList.add('on');document.documentElement.classList.add('lock');
+  for(const el of document.querySelectorAll('header,main'))el.inert=true;
 }
-function addChan(h,s,need){h=h.trim();if(!h)return;if(!h.startsWith('@'))h='@'+h;if(!S.chans.some(c=>c.h.toLowerCase()===h.toLowerCase()))S.chans.push(need?{h,s,need}:{h,s});drawChans()}
-$('openSet').addEventListener('click',()=>{$('key').value=S.key;$('onlyMatches').checked=S.onlyMatches;$('hideEnd').checked=S.hideEnd;$('showTime').checked=S.showTime;$('soundOn').checked=S.soundOn;$('myTeams').checked=S.myTeams;drawChans();$('set').classList.add('on')});
-$('closeSet').addEventListener('click',()=>$('set').classList.remove('on'));
-$('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){S.chans.splice(+b.dataset.del,1);drawChans()}});
-$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)addChan(b.dataset.h,b.dataset.s,+b.dataset.n||0)});
-$('addChan').addEventListener('click',()=>{addChan($('handle').value,$('sport').value);$('handle').value=''});
-$('save').addEventListener('click',()=>{
-  S.key=$('key').value.trim()||DEFAULT_KEY;S.onlyMatches=$('onlyMatches').checked;S.hideEnd=$('hideEnd').checked;S.showTime=$('showTime').checked;S.soundOn=$('soundOn').checked;S.myTeams=$('myTeams').checked;
-  for(const k of ['key','chans','onlyMatches','hideEnd','showTime','soundOn','myTeams'])LS.set(k,S[k]);
-  $('set').classList.remove('on');load();
+function closeLayer(){
+  if(!layer)return;$(layer).classList.remove('on');layer=null;document.documentElement.classList.remove('lock');
+  for(const el of document.querySelectorAll('header,main'))el.inert=false;
+  if(history.state?.cs){skipPop++;history.back()}
+}
+const refocus=()=>{if(backTo)(document.querySelector(`.fx[data-id="${CSS.escape(backTo)}"]`)||$(backTo))?.focus({preventScroll:true})};
+addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if(layer==='player')closePlayer();else if(layer)closeSet()});
+
+/* ---------- settings sheet: nothing changes until you press Save ---------- */
+let draft=[];
+function drawChans(){
+  $('chans').innerHTML=draft.map((c,i)=>`<div class="chan"><b>${esc(c.h)}</b><small>${esc(c.s)}</small><button class="x" data-del="${i}" aria-label="Remove ${esc(c.h)}">×</button></div>`).join('')||'<p>No channels yet.</p>';
+  $('presets').innerHTML=PRESETS.map((p,i)=>draft.some(c=>c.h.toLowerCase()===p.h.toLowerCase())?'':`<button data-p="${i}">+ ${esc(p.h)}</button>`).join('');
+}
+function addChan(c){if(c.h&&!draft.some(d=>d.h.toLowerCase()===c.h.toLowerCase()))draft.push({...c});drawChans()}
+function addTyped(){   /* accepts @name, name, or a pasted youtube.com/@name link */
+  const h=($('handle').value.trim().match(/@([^\s/?#]+)/)||$('handle').value.trim().match(/^([\w.-]+)$/)||[])[1];
+  if(h){addChan(PRESETS.find(p=>p.h.toLowerCase()==='@'+h.toLowerCase())||{h:'@'+h,s:$('sport').value});$('handle').value=''}
+}
+function openSet(){draft=S.chans.map(c=>({...c}));$('handle').value='';$('key').value=S.key===DEFAULT_KEY?'':S.key;for(const k in OPTS)$(k).checked=S[k];drawChans();openLayer('set');$('set').querySelector('.panel').scrollTop=0;$('closeSet').focus({preventScroll:true})}
+function closeSet(){closeLayer();refocus()}
+$('openSet').addEventListener('click',openSet);
+$('closeSet').addEventListener('click',closeSet);
+$('set').addEventListener('click',e=>{if(e.target===$('set'))closeSet()});
+$('chans').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){draft.splice(+b.dataset.del,1);drawChans()}});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b)addChan(PRESETS[b.dataset.p])});
+$('addChan').addEventListener('click',addTyped);
+$('handle').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTyped()}});
+$('save').addEventListener('click',async()=>{
+  addTyped();const was=JSON.stringify([S.key,S.chans]);
+  S.key=$('key').value.trim()||DEFAULT_KEY;S.chans=draft;for(const k in OPTS)S[k]=$(k).checked;
+  for(const k in S)LS.set(k,S[k]);
+  closeSet();build();render();
+  if(JSON.stringify([S.key,S.chans])!==was){await busy;load()}   /* only download again when the channels or key changed */
 });
 
 /* ---------- spoiler-safe player ---------- */
-let P=null,cur=null,ticker=null,ready=false,muted=true,lastSt=-1;
-const cover=(msg,btn)=>{$('cover').hidden=false;$('cMsg').textContent=msg;$('cBtn').textContent=btn||'Play';$('cBtn').hidden=!btn};
+let P=null,ready=false,cur=null,playId='',tries=[],played=false,ticker=null,watch=null,muted=true,lastSt=-1,coverDo=null;
+const isOn=()=>layer==='player',state=()=>P?.getPlayerState?.();
+const play=()=>{try{P.playVideo()}catch(err){}};
+const cover=(msg,btn,act)=>{$('cover').hidden=false;$('cMsg').textContent=msg;$('cBtn').hidden=!btn;$('cBtn').textContent=btn||'';coverDo=act||null};
 const fmt=s=>{s=Math.max(0,Math.floor(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-function markSeen(on){if(!cur||cur.demo)return;on?seen.add(cur.id):seen.delete(cur.id);LS.set('seen',[...seen].slice(-500));wtBtn()}
+function markSeen(on){if(!cur)return;on?seen.add(cur.id):seen.delete(cur.id);seen.save();wtBtn()}
 function wtBtn(){const on=!!cur&&seen.has(cur.id);$('wt').setAttribute('aria-pressed',on);$('wt').textContent=on?'Watched ✓':'Mark watched'}
-function openPlayer(x){
-  if(x&&!x.demo&&!opened.has(x.id)){opened.add(x.id);LS.set('opened',[...opened].slice(-1000))}
-  if(!x)return;cur=x;lastSt=-1;const nm=x.a?`${x.a} vs ${x.b}`:'Match video';
-  $('pTitle').textContent=nm;$('cTitle').textContent=nm;$('player').classList.add('on');$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
-  dragging=false;$('seek').value=$('cSeek').value=0;hideCtl();
-  if(touch.matches&&landscape.matches)enterFull(false);
-  if(x.demo){cover('Demo item. Add your API key in settings to watch real highlights.');return}
-  cover('Loading…');
-  if(!window.YT||!YT.Player){const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';document.head.appendChild(s);window.onYouTubeIframeAPIReady=()=>mk(x.id);return}
-  sndHint(false);
-  if(P&&ready){muted=!S.soundOn;muted?P.mute():P.unMute();sndLabel();P.loadVideoById(x.id)}else mk(x.id);   /* runs inside the tap, so sound is usually allowed */
+/* remember where you stopped, unless you've barely started or are nearly done */
+function savePos(){
+  if(!cur||!played||playId!==cur.id||!P?.getCurrentTime)return;
+  const t=P.getCurrentTime(),d=P.getDuration();if(!(d>0))return;
+  if(t>20&&t/d<.85)pos[cur.id]=Math.floor(t);else delete pos[cur.id];
+  const ids=new Set(items.map(x=>x.id));for(const id in pos)if(!ids.has(id))delete pos[id];
+  LS.set('pos',pos);
 }
-function mk(id){
-  ready=false;muted=!S.soundOn;sndLabel();
-  P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:S.soundOn?0:1,controls:0,rel:0,cc_load_policy:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1},
-    events:{onAutoplayBlocked:soundBlocked,onReady:e=>{ready=true;noCC();e.target.playVideo();setTimeout(()=>{if(P.getPlayerState?.()!==1&&$('player').classList.contains('on'))cover('Ready when you are.','Play')},2500)},onStateChange:onState,onError:()=>cover('This video can\'t be played here.')}});
+let ytP=null;
+function loadYT(){
+  return ytP||(ytP=new Promise((ok,no)=>{
+    if(window.YT?.Player){ok();return}
+    window.onYouTubeIframeAPIReady=ok;
+    const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{s.remove();ytP=null;no()};document.head.appendChild(s);
+  }));
+}
+function openPlayer(x){
+  if(!x)return;cur=x;opened.add(x.id);opened.save();
+  const nm=title(x);$('pTitle').textContent=$('cTitle').textContent=nm;$('clock').hidden=!S.showTime;$('clock').textContent='0:00';wtBtn();
+  dragging=false;$('seek').value=$('cSeek').value=0;hideCtl();sndHint(false);
+  openLayer('player');$('player').focus({preventScroll:true});
+  if(touch.matches&&landscape.matches)enterFull(false);
+  tries=[...x.alts];start(x.id);
+}
+/* everything up to loadVideoById runs inside your tap when the player is ready, so sound is usually allowed */
+function start(id){
+  playId=id;played=false;lastSt=-1;cover('Loading…');
+  clearTimeout(watch);watch=setTimeout(()=>{if(isOn()&&!$('cover').hidden&&![1,3].includes(state()))P&&ready?cover('Ready when you are.','Play',play):cover('Still connecting to YouTube…')},4000);
+  if(P){if(ready){muted=!S.soundOn;muted?P.mute():P.unMute();sndLabel();P.loadVideoById({videoId:id,startSeconds:resumeAt()})}return}   /* not ready yet: onReady picks up playId */
+  loadYT().then(()=>{if(!P&&isOn())mk()},()=>{clearTimeout(watch);cover("Couldn't reach YouTube. Check your connection.",'Try again',()=>start(playId))});
+}
+const resumeAt=()=>cur&&playId===cur.id&&pos[cur.id]||0;
+function mk(){
+  const id=playId;muted=!S.soundOn;sndLabel();
+  P=new YT.Player('yt',{videoId:id,playerVars:{autoplay:1,mute:S.soundOn?0:1,controls:0,rel:0,cc_load_policy:0,playsinline:1,modestbranding:1,iv_load_policy:3,fs:0,disablekb:1,start:resumeAt()},
+    events:{onAutoplayBlocked:soundBlocked,onStateChange:onState,onError,onReady(){
+      ready=true;noCC();
+      if(!isOn()){P.mute();P.stopVideo();return}   /* closed again while it was loading */
+      if(playId!==id)start(playId);else play();
+    }}});
+}
+/* blocked or removed: quietly try another cut of the same match before giving up */
+function onError(){
+  if(!isOn())return;clearTimeout(watch);const n=tries.shift();
+  n?start(n):cover("This video can't be played here. It may be blocked in your region.",'Close',closePlayer);
 }
 function onState(e){
   const st=e.data;$('pp').textContent=$('big').textContent=st===1?'❚❚':'▶';$('big').setAttribute('aria-label',st===1?'Pause':'Play');
-  if(!$('player').classList.contains('on'))return;
-  if(st===1){if(lastSt!==1)noCC();$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400);if($('ctl').classList.contains('on'))showCtl()}
+  if(!isOn()){if(st===1)try{P.stopVideo()}catch(err){}return}
+  if(st===1){played=true;clearTimeout(watch);if(lastSt!==1)noCC();$('cover').hidden=true;clearInterval(ticker);ticker=setInterval(tick,400);if($('ctl').classList.contains('on'))showCtl()}
   else if(st===2){syncSeek();showCtl(true)}
-  else if(st===0)finish();
+  else if(st===0){if(played)finish()}
   else if(st===3){if(!$('cover').hidden)cover('Loading…')}
   lastSt=st;
 }
 function tick(){
-  if(!P?.getCurrentTime)return;const t=P.getCurrentTime(),d=P.getDuration();if(!dragging)$('clock').textContent=fmt(t);syncSeek();
+  if(!P?.getCurrentTime||!cur)return;const t=P.getCurrentTime(),d=P.getDuration();if(!dragging)$('clock').textContent=fmt(t);syncSeek();
   if(d>0&&t/d>=0.6&&!seen.has(cur.id))markSeen(true);      /* watched most of it: count it as watched */
   if(S.hideEnd&&d>40&&d-t<15)finish();
 }
 function finish(){markSeen(true);closePlayer()}
-function closePlayer(){exitFull();hideCtl();sndHint(false);clearInterval(ticker);try{P?.stopVideo()}catch(e){}$('player').classList.remove('on');cover('Loading…');render()}
+function closePlayer(){
+  if(!isOn())return;savePos();clearTimeout(watch);clearInterval(ticker);exitFull();hideCtl();sndHint(false);
+  try{P?.stopVideo?.()}catch(e){}
+  cover('Loading…');closeLayer();render();refocus();
+}
+
 const toggle=()=>{if(!P?.getPlayerState)return;P.getPlayerState()===1?P.pauseVideo():P.playVideo()};
 /* captions off: YouTube can switch automatic captions on by itself (especially when muted), and they can spell out the commentary */
 function noCC(){try{P?.unloadModule?.('captions');P?.unloadModule?.('cc')}catch(err){}}
@@ -623,7 +714,7 @@ for(const id of ['seek','cSeek']){
   /* on the paused screen, touching the bar must not count as "tap to resume" */
   for(const ev of ['click','pointerdown'])el.addEventListener(ev,e=>e.stopPropagation());
 }
-/* tap = pause/resume; double-tap left/right = back/forward 5 s; keep tapping to add 5 s each time */
+/* tap = show or hide the controls; double-tap left/right = back/forward 5 s; keep tapping to add 5 s each time */
 let lastTap=0,lastSide=0,single=null,burstUntil=0,burst=0,ripT=null;
 function nudge(side){
   if(!seekBy(5*side))return;burst+=5;
@@ -641,8 +732,8 @@ $('tap').addEventListener('click',e=>{
   single=setTimeout(()=>{single=null;($('ctl').classList.contains('on')&&P?.getPlayerState?.()===1)?hideCtl():showCtl()},300);
 });
 $('pp').addEventListener('click',toggle);
-$('cBtn').addEventListener('click',e=>{e.stopPropagation();try{P.playVideo()}catch(err){}});
-$('cover').addEventListener('click',()=>{if(!$('cBtn').hidden)try{P.playVideo()}catch(err){}});
+$('cBtn').addEventListener('click',e=>{e.stopPropagation();coverDo?.()});
+$('cover').addEventListener('click',()=>{if(coverDo===play)play()});
 $('back').addEventListener('click',()=>seekBy(-10));
 $('fwd').addEventListener('click',()=>seekBy(10));
 const sndLabel=()=>{$('snd').textContent=$('cSnd').textContent=muted?'Sound off':'Sound on'};
@@ -654,7 +745,7 @@ $('sndHint').addEventListener('click',sndToggle);
 $('snd').addEventListener('click',sndToggle);$('cSnd').addEventListener('click',sndToggle);
 
 /* ---------- full screen ---------- */
-const PL=$('player'),landscape=matchMedia('(orientation: landscape)'),touch=matchMedia('(pointer: coarse)');
+const PL=$('player');
 let fullAuto=false,nativeFS=false;
 const rotated=()=>PL.classList.contains('full')&&!landscape.matches;
 async function enterFull(manual){
@@ -673,37 +764,29 @@ function exitFull(){
 $('fs').addEventListener('click',()=>enterFull(true));
 $('cExit').addEventListener('click',e=>{e.stopPropagation();exitFull()});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&nativeFS){nativeFS=false;exitFull()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PL.classList.contains('full'))exitFull()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&layer)layer==='set'?closeSet():PL.classList.contains('full')?exitFull():closePlayer()});
 /* desktop keyboard: Space pause/play, ← → skip 5 s, F full screen (ignored while typing, e.g. in settings) */
 document.addEventListener('keydown',e=>{
-  if(!PL.classList.contains('on')||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range')return;
+  if(!isOn()||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range')return;
   if(e.key===' '||e.key==='k'){e.preventDefault();toggle()}
   else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){if(e.target.type==='range')return;e.preventDefault();seekBy(e.key==='ArrowLeft'?-5:5)}
   else if(e.key==='f'||e.key==='F'){e.preventDefault();PL.classList.contains('full')?exitFull():enterFull(true)}
 });
-if(!touch.matches)$('hint').textContent='Click for controls · Space to pause · ← → skip 5 s · F for full screen';
+if(!touch.matches)$('hint').textContent='Click for controls · Space to pause · ← → skip 5 s · F for full screen · Esc to close';
 /* turning the phone sideways while a video is open goes full screen; turning it back returns */
 landscape.addEventListener('change',()=>{
-  if(!PL.classList.contains('on')||!touch.matches)return;
+  if(!isOn()||!touch.matches)return;
   if(landscape.matches&&!PL.classList.contains('full'))enterFull(false);
   else if(!landscape.matches&&fullAuto)exitFull();
 });
-$('wt').addEventListener('click',()=>markSeen(!(cur&&seen.has(cur.id))));
+$('wt').addEventListener('click',()=>markSeen(!seen.has(cur?.id)));
 $('closeP').addEventListener('click',closePlayer);
 
-/* ---------- demo titles (sample data, not real results) ---------- */
-const now=Date.now(),H=36e5;
-const DEMO=[
- ['Arsenal 3-1 Chelsea | Premier League Highlights','Soccer','Premier League',2],
- ['HIGHLIGHTS | Real Madrid vs Barcelona (2-1) | Late winner!','Soccer','LaLiga',5],
- ['Extended Highlights: Man City 2-2 Liverpool (4-5 pens)','Soccer','Premier League',20],
- ['IND vs AUS 1st Test, Day 3 Highlights | Jaiswal hits 150','Cricket','ICC',26],
- ['England beat India by 5 wickets in thriller','Cricket','Sky Cricket',30],
- ['Pakistan v New Zealand | 2nd ODI Highlights','Cricket','ICC',50],
- ['Inter stun Bayern in Munich | UCL Highlights','Soccer','Champions League',52]
-].map(([title,sport,ch,h],i)=>({id:'demo'+i,title,sport,ch,at:new Date(now-h*H).toISOString()}));
 
-load();
+/* ---------- go: show what's on the device straight away, then look for new matches ---------- */
+build();busy=Promise.resolve();render();busy=null;load();
+/* fetch YouTube's player code ahead of time, so the first tap plays sooner and keeps its sound */
+(window.requestIdleCallback||(f=>setTimeout(f,1200)))(()=>loadYT().catch(()=>{}));
 }
 </script>
 </body>
