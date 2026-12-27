@@ -236,7 +236,7 @@ main{max-width:720px;margin:0 auto;padding:8px 16px 48px}
 const LS={get(k,d){try{const v=localStorage.getItem('cs_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cs_'+k,JSON.stringify(v))}catch(e){}}};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DAY=864e5,MAX_AGE=7*DAY,NEW_FOR=DAY;
+const DAY=864e5,MAX_AGE=7*DAY,KEEP=10*DAY,NEW_FOR=DAY;
 
 /* ---------- settings ---------- */
 const DEFAULT_KEY='AIzaSyDmEt0B3XFnOw-XtqeGPd_Q-JH9tW9l7Jc';
@@ -387,10 +387,12 @@ function teamOK(x){
   return !ids||ids.includes(soccerId(x.a||''))||ids.includes(soccerId(x.b||''));
 }
 /* One card per football match. The same game can arrive as a short cut, an extended cut two days later, an Italian
-   copy ("Serie A ENILIVE", "maxi sintesi") and again from another channel. Order of choice: English, then extended,
-   then the Serie A channel, then the longer one. The others stay in x.alts as a fallback if the first won't play.
+   copy ("Serie A ENILIVE", "maxi sintesi") and again from another channel. Order of choice: English first; then the
+   short cut for Serie A, the extended one for other leagues; then the Serie A channel. If still equal: the shorter
+   for Serie A, the longer elsewhere. The others stay in x.alts as a fallback if the first won't play.
    Watched, hidden and opened marks move over to the cut that stays. */
-const rank=x=>(/enilive|maxi sintesi/i.test(x.title)?0:4)+(x.tags.includes('Extended')?2:0)+(x.h==='@seriea'?1:0);
+const wantsShort=x=>x.lg==='Serie A';
+const rank=x=>(/enilive|maxi sintesi/i.test(x.title)?0:4)+(x.tags.includes('Extended')!==wantsShort(x)?2:0)+(x.h==='@seriea'?1:0);
 const WOMEN=/\bwomen|\bwsl\b|\buwcl\b|femminile|femenin|féminin|frauen/i;
 function oneCut(list){
   const games=new Map(),drop=new Set();
@@ -400,7 +402,7 @@ function oneCut(list){
   }
   for(const g of games.values()){
     if(g.length<2)continue;
-    const [keep,...rest]=g.sort((p,q)=>rank(q)-rank(p)||q.dur-p.dur);keep.alts=rest.map(x=>x.id);
+    const [keep,...rest]=g.sort((p,q)=>rank(q)-rank(p)||(wantsShort(p)?p.dur-q.dur:q.dur-p.dur));keep.alts=rest.map(x=>x.id);
     for(const x of rest){drop.add(x);for(const s of [seen,hidden,opened])if(s.delete(x.id))s.add(keep.id)}
   }
   if(drop.size)for(const s of [seen,hidden,opened])s.save();
@@ -409,7 +411,8 @@ function oneCut(list){
 
 /* ---------- YouTube data ----------
    feed = what we last downloaded, kept on the device so the app opens with matches already on screen.
-   feed.c[handle] = {name, v:[{id,title,at,dur}]} covering the last 7 days. */
+   feed.c[handle] = {name, v:[{id,title,at,dur}]} covering the last 10 days: the feed shows 7, and the extra
+   days stop a late extended cut from reappearing as a new card once its short cut has aged out. */
 let feed=LS.get('feed',null);const firstRun=!feed;feed=feed||{t:0,c:{}};
 async function api(path,p){
   const u=new URL('https://www.googleapis.com/youtube/v3/'+path);for(const k in p)if(p[k])u.searchParams.set(k,p[k]);u.searchParams.set('key',S.key);
@@ -423,7 +426,7 @@ async function uploadsFor(h){
   LS.set('up',{...LS.get('up',{}),[h]:v});return v;   /* re-read: channels load side by side */
 }
 async function fetchChannel(c){
-  const u=await uploadsFor(c.h),old=new Map((feed.c[c.h.toLowerCase()]?.v||[]).map(v=>[v.id,v])),cut=Date.now()-MAX_AGE,got=new Map();
+  const u=await uploadsFor(c.h),old=new Map((feed.c[c.h.toLowerCase()]?.v||[]).map(v=>[v.id,v])),cut=Date.now()-KEEP,got=new Map();
   let page='';
   for(let n=0;n<5;n++){   /* busy channels post more than 50 videos a week */
     const j=await api('playlistItems',{part:'snippet',playlistId:u.pl,maxResults:50,pageToken:page,fields:'nextPageToken,items/snippet(title,publishedAt,resourceId/videoId)'});
@@ -465,7 +468,7 @@ async function refresh(manual){
 }
 /* turn the downloaded videos into cards */
 function build(){
-  const cut=Date.now()-MAX_AGE,list=[];
+  const cut=Date.now()-KEEP,list=[];
   for(const c of S.chans){
     const h=c.h.toLowerCase(),f=feed.c[h];if(!f)continue;
     for(const v of f.v){
@@ -475,7 +478,7 @@ function build(){
     }
   }
   list.sort((p,q)=>q.at.localeCompare(p.at));
-  markNew(list);items=oneCut(list);
+  markNew(list);items=oneCut(list).filter(x=>Date.now()-Date.parse(x.at)<=MAX_AGE);
 }
 function markNew(list){
   if(!list.length)return;
